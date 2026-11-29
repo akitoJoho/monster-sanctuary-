@@ -67,7 +67,7 @@
         }
 
         .nav-tab {
-            padding: 8px 6px;
+            padding: 9px 6px;
             border-radius: 7px 7px 0 0;
             border: 1px solid var(--border);
             border-bottom: none;
@@ -239,14 +239,15 @@
 
         .field input, .field select {
             width: 100%;
-            padding: 6px;
+            padding: 7px 8px;
             background-color: #0f172a;
             border: 1px solid var(--border);
-            border-radius: 4px;
+            border-radius: 5px;
             color: #fff;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             text-align: right;
             outline: none;
+            min-height: 36px;
         }
 
         .field input[type="text"].name-input,
@@ -274,19 +275,19 @@
         }
 
         .group-buff { background-color: var(--color-buff); border-color: rgba(56, 189, 248, 0.3); }
-        .group-buff label { color: #7dd3fc; font-weight: bold; }
+        .group-buff > label { color: #7dd3fc; font-weight: bold; }
 
         .group-catalyst { background-color: var(--color-catalyst); border-color: rgba(234, 179, 8, 0.4); }
-        .group-catalyst label { color: #fde047; font-weight: bold; }
+        .group-catalyst > label { color: #fde047; font-weight: bold; }
 
         .group-passive { background-color: var(--color-passive); border-color: rgba(168, 85, 247, 0.4); }
-        .group-passive label { color: #d8b4fe; font-weight: bold; }
+        .group-passive > label { color: #d8b4fe; font-weight: bold; }
 
         .group-synergy { background-color: var(--color-synergy); border-color: rgba(236, 72, 153, 0.4); }
-        .group-synergy label { color: #f472b6; font-weight: bold; }
+        .group-synergy > label { color: #f472b6; font-weight: bold; }
 
         .group-extra-passive { background-color: var(--color-extra-passive); border-color: rgba(34, 197, 94, 0.4); }
-        .group-extra-passive label { color: #4ade80; font-weight: bold; }
+        .group-extra-passive > label { color: #4ade80; font-weight: bold; }
 
         .checkbox-group {
             display: flex;
@@ -325,7 +326,7 @@
         }
         .passive-row input[type="number"] {
             width: 76px;
-            padding: 4px;
+            padding: 5px;
             background-color: #0f172a;
             border: 1px solid var(--border);
             border-radius: 4px;
@@ -336,6 +337,7 @@
         /* コンパクトな保存・プリセットUI */
         .compact-row {
             display: flex;
+            flex-wrap: wrap;
             gap: 6px;
             align-items: center;
             margin-top: 6px;
@@ -343,19 +345,20 @@
 
         .compact-row input[type="text"],
         .compact-row select {
-            flex: 1;
+            flex: 1 1 180px;
             min-width: 0;
-            padding: 6px 8px;
+            padding: 7px 8px;
             background-color: #0f172a;
             border: 1px solid var(--border);
             border-radius: 5px;
             color: #fff;
             font-size: 0.82rem;
             outline: none;
+            min-height: 36px;
         }
 
         .btn {
-            padding: 6px 10px;
+            padding: 7px 11px;
             border-radius: 5px;
             border: 1px solid var(--border);
             font-size: 0.78rem;
@@ -364,6 +367,7 @@
             color: #fff;
             background-color: #334155;
             white-space: nowrap;
+            min-height: 34px;
         }
 
         .btn-save {
@@ -458,6 +462,7 @@
             width: 100%;
             overflow-x: auto;
             margin-top: 8px;
+            -webkit-overflow-scrolling: touch;
         }
 
         table.compare-table {
@@ -480,12 +485,21 @@
             text-align: left;
             color: var(--accent);
             font-weight: bold;
+            position: sticky;
+            left: 0;
+            background-color: #0f172a;
+            z-index: 2;
         }
 
         table.compare-table th {
             background-color: #172554;
             color: #e2e8f0;
             font-weight: bold;
+        }
+
+        table.compare-table th:first-child {
+            background-color: #172554;
+            z-index: 3;
         }
 
         .compare-selector-grid {
@@ -521,6 +535,94 @@
             background-color: rgba(56, 189, 248, 0.15);
             color: var(--accent);
             margin-left: 4px;
+        }
+
+        /* プラスマイナスステッパーUI（全ページ共通・既存デザイン維持） */
+        .stepper-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        @media (min-width: 520px) {
+            .stepper-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .stepper-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            background-color: #1e293b;
+            border: 1px solid var(--border);
+        }
+
+        .stepper-name {
+            font-size: 0.78rem;
+            font-weight: bold;
+            color: #cbd5e1;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .stepper-controls {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .step-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            background-color: #0f172a;
+            color: #fff;
+            font-size: 1.05rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .step-btn:active {
+            background-color: var(--result-blue);
+        }
+
+        .step-val-input {
+            width: 44px;
+            height: 34px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background-color: #0f172a;
+            color: var(--accent);
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-align: center;
+            outline: none;
+        }
+
+        .battle-custom-box {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            background-color: #0f172a;
+            border: 1px solid var(--border);
+        }
+
+        .battle-sub-section {
+            margin-top: 8px;
+        }
+
+        .battle-sub-section:first-child {
+            margin-top: 0;
         }
     </style>
 </head>
@@ -602,10 +704,10 @@
         <div class="card">
             <h2>1. ステータス</h2>
             <div class="grid-2">
-                <div class="field"><label>体力</label><input type="number" id="hp" value="3000"></div>
-                <div class="field"><label>攻撃力</label><input type="number" id="atk" value="1000"></div>
-                <div class="field"><label>魔法力</label><input type="number" id="matk" value="1000"></div>
-                <div class="field"><label>クリティカルDMG (+%)</label><input type="number" id="critDmg" value="150"></div>
+                <div class="field"><label>体力</label><input type="number" inputmode="numeric" id="hp" value="3000"></div>
+                <div class="field"><label>攻撃力</label><input type="number" inputmode="numeric" id="atk" value="1000"></div>
+                <div class="field"><label>魔法力</label><input type="number" inputmode="numeric" id="matk" value="1000"></div>
+                <div class="field"><label>クリティカルDMG (+%)</label><input type="number" inputmode="decimal" id="critDmg" value="150"></div>
             </div>
         </div>
 
@@ -620,12 +722,12 @@
                         <option value="magic">魔法</option>
                     </select>
                 </div>
-                <div class="field"><label>hit数</label><input type="number" id="hits" value="3" min="1"></div>
-                <div class="field"><label>hitあたりの倍率 (%)</label><input type="number" id="hitRatio" value="70"></div>
+                <div class="field"><label>hit数</label><input type="number" inputmode="numeric" id="hits" value="3" min="1"></div>
+                <div class="field"><label>hitあたりの倍率 (%)</label><input type="number" inputmode="decimal" id="hitRatio" value="70"></div>
                 <div class="field"><label>総合倍率 (%)</label><input type="text" id="totalRatio" readonly value="210%"></div>
-                <div class="field"><label>技による会心DMG上昇 (+%)</label><input type="number" id="moveCritDmg" value="0"></div>
-                <div class="field"><label>攻撃アクション防御無視率 (%)</label><input type="number" id="moveIgnoreDef" value="0" min="0" max="100" step="0.1"></div>
-                <div class="field"><label>コンボ倍率 (%)</label><input type="number" id="combo" value="100"></div>
+                <div class="field"><label>技による会心DMG上昇 (+%)</label><input type="number" inputmode="decimal" id="moveCritDmg" value="0"></div>
+                <div class="field"><label>攻撃アクション防御無視率 (%)</label><input type="number" inputmode="decimal" id="moveIgnoreDef" value="0" min="0" max="100" step="0.1"></div>
+                <div class="field"><label>コンボ倍率 (%)</label><input type="number" inputmode="decimal" id="combo" value="100"></div>
             </div>
 
             <div class="section-group" style="margin-top: 10px;">
@@ -651,17 +753,7 @@
             <!-- バフ付与系 -->
             <div class="section-group group-box group-buff">
                 <label>🔷 バフ付与系</label>
-                <div class="grid-2" style="margin-top: 6px;">
-                    <div class="field"><label>マイト (個数)</label><input type="number" id="might" value="0" min="0"></div>
-                    <div class="field"><label>ソーサリー (個数)</label><input type="number" id="sorcery" value="0" min="0"></div>
-                    <div class="field"><label>グローリー (個数)</label><input type="number" id="glory" value="0" min="0"></div>
-                    <div class="field"><label>サイドキック (個数)</label><input type="number" id="sidekick" value="0" min="0"></div>
-                    <div class="field"><label>チャンネル (個数)</label><input type="number" id="channel" value="0" min="0"></div>
-                    <div class="field"><label>再生 (個数)</label><input type="number" id="regen" value="0" min="0"></div>
-                    <div class="field"><label>バリア (個数)</label><input type="number" id="barrier" value="0" min="0"></div>
-                    <div class="field"><label>アジリティ (個数)</label><input type="number" id="agility" value="0" min="0"></div>
-                    <div class="field"><label>スペルシールド (個数)</label><input type="number" id="spellShield" value="0" min="0"></div>
-                </div>
+                <div id="atkBuffStepperGrid" class="stepper-grid"></div>
             </div>
 
             <!-- カタリスト枠 -->
@@ -680,11 +772,11 @@
                     <label class="checkbox-item"><input type="checkbox" id="sorceryPiercer"> ソーサリーピアッサー (1個のみ・ソーサリー重み×10%防御無視)</label>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="armorBypass"> アーマーバイパス (20%防御無視)</label>
-                        <input type="number" id="armorBypassCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="armorBypassCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="magicPenetration"> マジックペネトレーション (20%防御無視)</label>
-                        <input type="number" id="magicPenetrationCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="magicPenetrationCount" value="1" min="0">
                     </div>
                 </div>
             </div>
@@ -708,93 +800,93 @@
                     
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="heroism"> ヒロイズム (自身バフ重み×2%)</label>
-                        <input type="number" id="heroismCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="heroismCount" value="1" min="0">
                     </div>
 
                     <!-- ヒーローパーティー設定 -->
                     <div style="border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 4px;">
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="heroParty"> ヒーローパーティー (味方バフ重み×1%)</label>
-                            <input type="number" id="heroPartyCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="heroPartyCount" value="1" min="0">
                         </div>
                         <div class="grid-2" style="margin-top: 4px;">
-                            <div class="field"><label>味方バフ総個数</label><input type="number" id="partyBuffCount" value="0" min="0"></div>
-                            <div class="field"><label>味方バフ種類数</label><input type="number" id="partyBuffTypes" value="0" min="0"></div>
+                            <div class="field"><label>味方バフ総個数</label><input type="number" inputmode="numeric" id="partyBuffCount" value="0" min="0"></div>
+                            <div class="field"><label>味方バフ種類数</label><input type="number" inputmode="numeric" id="partyBuffTypes" value="0" min="0"></div>
                         </div>
                     </div>
 
                     <div style="border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 4px;">
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="powerBoost"> 威力底上げ (非クリに会心DMG加算分の10%分)</label>
-                            <input type="number" id="powerBoostCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="powerBoostCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="immovable"> 不動 (非クリ1.2倍)</label>
-                            <input type="number" id="immovableCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="immovableCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="sureStrike"> 必中一撃 (一撃目が非クリ時1.5倍)</label>
-                            <input type="number" id="sureStrikeCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="sureStrikeCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="firstImpact"> ファーストインパクト (一撃目40%/全体20%)</label>
-                            <input type="number" id="firstImpactCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="firstImpactCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="elemPowerUp"> 属性火力アップ (10%)</label>
-                            <input type="number" id="elemPowerUpCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="elemPowerUpCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="darkIntuition"> 闇の直感 (20%)</label>
-                            <input type="number" id="darkIntuitionCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="darkIntuitionCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="justKillingNormal"> ジャストキリング通常 (5%)</label>
-                            <input type="number" id="justKillingNormalCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="justKillingNormalCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="justKillingHp7"> ジャストキリングHP7 (20%)</label>
-                            <input type="number" id="justKillingHp7Count" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="justKillingHp7Count" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="variety"> バラエティ (15%)</label>
-                            <input type="number" id="varietyCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="varietyCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="powerCord"> パワーコード (10%)</label>
-                            <input type="number" id="powerCordCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="powerCordCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="singleStrike"> シングルストライク (25%)</label>
-                            <input type="number" id="singleStrikeCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="singleStrikeCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="backstab"> バックスタブ (35%)</label>
-                            <input type="number" id="backstabCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="backstabCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="centerOfGravity"> 重心 (30%)</label>
-                            <input type="number" id="centerOfGravityCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="centerOfGravityCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="defenseless"> 無防備 (15%)</label>
-                            <input type="number" id="defenselessCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="defenselessCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="overcast"> オーバーキャスト (15%)</label>
-                            <input type="number" id="overcastCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="overcastCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="protectOffense"> プロテクトオフェンス (10%)</label>
-                            <input type="number" id="protectOffenseCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="protectOffenseCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="fortify"> 強化 (5%)</label>
-                            <input type="number" id="fortifyCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="fortifyCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
                             <label class="checkbox-item"><input type="checkbox" id="natureWrath"> 自然の怒り (15%)</label>
-                            <input type="number" id="natureWrathCount" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="natureWrathCount" value="1" min="0">
                         </div>
                     </div>
                     
@@ -802,8 +894,8 @@
                     <div style="border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 4px;">
                         <label class="checkbox-item"><input type="checkbox" id="deadlyStrike"> 死の一撃 (デバフ重み×5%UP)</label>
                         <div class="grid-2" style="margin-top: 4px;">
-                            <div class="field"><label>デバフ総個数</label><input type="number" id="debuffCount" value="0" min="0"></div>
-                            <div class="field"><label>デバフ種類数</label><input type="number" id="debuffTypes" value="0" min="0"></div>
+                            <div class="field"><label>デバフ総個数</label><input type="number" inputmode="numeric" id="debuffCount" value="0" min="0"></div>
+                            <div class="field"><label>デバフ種類数</label><input type="number" inputmode="numeric" id="debuffTypes" value="0" min="0"></div>
                         </div>
                     </div>
                 </div>
@@ -813,11 +905,10 @@
         <!-- 4. スタック -->
         <div class="card">
             <h2>4. スタック</h2>
-            <div class="grid-2">
-                <div class="field"><label>チャージ (個数)</label><input type="number" id="charge" value="0" min="0"></div>
-                <div class="field"><label>チャージアンプ (個数)</label><input type="number" id="chargeAmp" value="0" min="0"></div>
-                <div class="field"><label>成長 (個数)</label><input type="number" id="growth" value="0" min="0"></div>
-                <div class="field"><label>プライマルレイジ (個数)</label><input type="number" id="primalRage" value="0" min="0"></div>
+            <div id="atkStackStepperGrid" class="stepper-grid"></div>
+            <div class="grid-2" style="margin-top: 8px;">
+                <div class="field"><label>チャージアンプ (個数)</label><input type="number" inputmode="numeric" id="chargeAmp" value="0" min="0"></div>
+                <div class="field"><label>プライマルレイジ (個数)</label><input type="number" inputmode="numeric" id="primalRage" value="0" min="0"></div>
             </div>
         </div>
 
@@ -841,14 +932,14 @@
             <h2>6. 食べ物</h2>
             <div class="field">
                 <label>クッキーマッシュルーム (最大3つまで / 1つにつき3%上昇)</label>
-                <input type="number" id="cookie" value="0" min="0" max="3">
+                <input type="number" inputmode="numeric" id="cookie" value="0" min="0" max="3">
             </div>
         </div>
     </div>
 
     <!-- ページ2: 受け側 -->
     <div id="defenderPage" class="page">
-        <!-- 受け側スティッキー表示（倍率のみ・入力減少倍率とその他倍率を大きく表示） -->
+        <!-- 受け側スティッキー表示 -->
         <div class="result-box">
             <div class="def-hero-grid">
                 <div class="def-hero-card">
@@ -902,19 +993,19 @@
             <div class="grid-2">
                 <div class="field">
                     <label>ダメージ減少率 (%)</label>
-                    <input type="number" id="defBaseRedRate" value="0" min="0" max="99" step="0.1">
+                    <input type="number" inputmode="decimal" id="defBaseRedRate" value="0" min="0" max="99" step="0.1">
                 </div>
                 <div class="field">
                     <label>会心DMG (+%)</label>
-                    <input type="number" id="defCritDmgRate" value="150" min="0" step="0.1">
+                    <input type="number" inputmode="decimal" id="defCritDmgRate" value="150" min="0" step="0.1">
                 </div>
                 <div class="field">
                     <label>マナの残量 (20ごとに1%軽減)</label>
-                    <input type="number" id="defMana" value="0" min="0">
+                    <input type="number" inputmode="numeric" id="defMana" value="0" min="0">
                 </div>
                 <div class="field">
                     <label>グリッター：コインの個数 (1個6%軽減)</label>
-                    <input type="number" id="defCoins" value="0" min="0">
+                    <input type="number" inputmode="numeric" id="defCoins" value="0" min="0">
                 </div>
             </div>
 
@@ -968,17 +1059,7 @@
 
             <div class="section-group group-box group-buff">
                 <label>🔷 受け側 バフ (バリア: 重み×20%軽減)</label>
-                <div class="grid-2" style="margin-top: 6px;">
-                    <div class="field"><label>バリア (個数)</label><input type="number" id="defBarrier" value="0" min="0"></div>
-                    <div class="field"><label>チャンネル (個数)</label><input type="number" id="defChannel" value="0" min="0"></div>
-                    <div class="field"><label>マイト (個数)</label><input type="number" id="defMight" value="0" min="0"></div>
-                    <div class="field"><label>ソーサリー (個数)</label><input type="number" id="defSorcery" value="0" min="0"></div>
-                    <div class="field"><label>グローリー (個数)</label><input type="number" id="defGlory" value="0" min="0"></div>
-                    <div class="field"><label>サイドキック (個数)</label><input type="number" id="defSidekick" value="0" min="0"></div>
-                    <div class="field"><label>再生 (個数)</label><input type="number" id="defRegen" value="0" min="0"></div>
-                    <div class="field"><label>アジリティ (個数)</label><input type="number" id="defAgility" value="0" min="0"></div>
-                    <div class="field"><label>スペルシールド (個数)</label><input type="number" id="defSpellShield" value="0" min="0"></div>
-                </div>
+                <div id="defBuffStepperGrid" class="stepper-grid"></div>
                 <div style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border);">
                     <label class="checkbox-item"><input type="checkbox" id="defBuffCatalyst"> バフカタリスト (バリア効果を1.2倍)</label>
                 </div>
@@ -986,10 +1067,7 @@
 
             <div class="section-group group-box group-catalyst">
                 <label>🔶 受け側 チャージ・成長</label>
-                <div class="grid-2" style="margin-top: 6px;">
-                    <div class="field"><label>チャージ (個数)</label><input type="number" id="defCharge" value="0" min="0"></div>
-                    <div class="field"><label>成長 (個数)</label><input type="number" id="defGrowth" value="0" min="0"></div>
-                </div>
+                <div id="defStackStepperGrid" class="stepper-grid"></div>
                 <div style="margin-top: 6px;">
                     <label class="checkbox-item"><input type="checkbox" id="defHourglass"> 砂時計 (成長バフ効果を33%アップ)</label>
                 </div>
@@ -1000,47 +1078,47 @@
                 <div class="checkbox-group" style="margin-top: 6px;">
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defBarrierEx"> バリアEX (バリア重み×7.5%軽減)</label>
-                        <input type="number" id="defBarrierExCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defBarrierExCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defChannelBalance"> チャンネルバランス (チャンネル重み×7.5%軽減)</label>
-                        <input type="number" id="defChannelBalanceCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defChannelBalanceCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defChargeUp"> チャージアップ (チャージ1つにつき1%減少)</label>
-                        <input type="number" id="defChargeUpCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defChargeUpCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defLightIntuition"> 光の直感 (15%軽減)</label>
-                        <input type="number" id="defLightIntuitionCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defLightIntuitionCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defManaPotential"> マナ・ポテンシャル (マナ20ごとに1%減少)</label>
-                        <input type="number" id="defManaPotentialCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defManaPotentialCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defGlitter"> グリッター (コイン数×6%減少)</label>
-                        <input type="number" id="defGlitterCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defGlitterCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defProtector"> プロテクター (7.5%減少)</label>
-                        <input type="number" id="defProtectorCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defProtectorCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defMassProtector"> マスプロテクター (相手複数攻撃時15%減少)</label>
-                        <input type="number" id="defMassProtectorCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defMassProtectorCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defCritDefense"> クリティカルディフェンス (会心DMG加算分の10%分減少)</label>
-                        <input type="number" id="defCritDefenseCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defCritDefenseCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defHeroDefense"> ヒーローディフェンス (付与バフ重み×2%減少)</label>
-                        <input type="number" id="defHeroDefenseCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defHeroDefenseCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
                         <label class="checkbox-item"><input type="checkbox" id="defShelter"> シェルター (15%減少)</label>
-                        <input type="number" id="defShelterCount" value="1" min="0">
+                        <input type="number" inputmode="numeric" id="defShelterCount" value="1" min="0">
                     </div>
                 </div>
             </div>
@@ -1055,11 +1133,33 @@
                 <select id="battleDefenderSelect" onchange="renderBattleAndCompare()">
                     <option value="">現在の受け側入力値を使用</option>
                 </select>
-                <select id="battleDynamicMode" onchange="renderBattleAndCompare()">
-                    <option value="current">バフ・成長・チャージ：現在の入力値</option>
-                    <option value="zero">バフ・成長・チャージ：0固定（基礎比較）</option>
+                <select id="battleDynamicMode" onchange="onBattleModeChange()">
+                    <option value="current">バフ・チャージ・成長：現在の入力値</option>
+                    <option value="zero">バフ・チャージ・成長：0固定（基礎比較）</option>
+                    <option value="custom">バフ・チャージ・成長：比較ページで個別指定</option>
                 </select>
             </div>
+
+            <div id="battleCustomPanel" class="battle-custom-box" style="display: none;">
+                <div class="card-header-row" style="margin-bottom: 6px;">
+                    <span class="mini-label" style="color: var(--accent);">攻撃側の入力調整</span>
+                    <div style="display:flex; gap:4px;">
+                        <button type="button" class="btn" onclick="syncBattleCustomFromCurrent()">現在値を取込</button>
+                        <button type="button" class="btn btn-reset" onclick="clearBattleCustomValues()">全0</button>
+                    </div>
+                </div>
+
+                <div class="battle-sub-section group-box group-buff">
+                    <label>🔷 バフ</label>
+                    <div id="battleBuffStepperGrid" class="stepper-grid"></div>
+                </div>
+
+                <div class="battle-sub-section group-box group-catalyst">
+                    <label>🔶 チャージ・成長</label>
+                    <div id="battleStackStepperGrid" class="stepper-grid"></div>
+                </div>
+            </div>
+
             <div id="battleResultArea" class="table-wrap"></div>
         </div>
 
@@ -1085,15 +1185,48 @@ const ELEM_LABELS = {
     earth: '地'
 };
 
-// プリセット対象（攻撃・受け双方のバフ個数・チャージ・成長）
-const DYNAMIC_IDS = [
+const ATK_BUFF_IDS = [
     'might', 'sorcery', 'glory', 'sidekick', 'channel',
-    'regen', 'barrier', 'agility', 'spellShield',
-    'charge', 'growth',
-    'defBarrier', 'defChannel', 'defMight', 'defSorcery',
-    'defGlory', 'defSidekick', 'defRegen', 'defAgility', 'defSpellShield',
-    'defCharge', 'defGrowth'
+    'regen', 'barrier', 'agility', 'spellShield'
 ];
+
+const ATK_STACK_IDS = ['charge', 'growth'];
+
+const DEF_BUFF_IDS = [
+    'defBarrier', 'defChannel', 'defMight', 'defSorcery',
+    'defGlory', 'defSidekick', 'defRegen', 'defAgility', 'defSpellShield'
+];
+
+const DEF_STACK_IDS = ['defCharge', 'defGrowth'];
+
+const ATTACK_DYNAMIC_IDS = [...ATK_BUFF_IDS, ...ATK_STACK_IDS];
+
+const STEPPER_LABELS = {
+    might: 'マイト',
+    sorcery: 'ソーサリー',
+    glory: 'グローリー',
+    sidekick: 'サイドキック',
+    channel: 'チャンネル',
+    regen: '再生',
+    barrier: 'バリア',
+    agility: 'アジリティ',
+    spellShield: 'スペルシールド',
+    charge: 'チャージ',
+    growth: '成長',
+    defBarrier: 'バリア',
+    defChannel: 'チャンネル',
+    defMight: 'マイト',
+    defSorcery: 'ソーサリー',
+    defGlory: 'グローリー',
+    defSidekick: 'サイドキック',
+    defRegen: '再生',
+    defAgility: 'アジリティ',
+    defSpellShield: 'スペルシールド',
+    defCharge: 'チャージ',
+    defGrowth: '成長'
+};
+
+const DYNAMIC_IDS = [...ATTACK_DYNAMIC_IDS, ...DEF_BUFF_IDS, ...DEF_STACK_IDS];
 
 const EXCLUDED_FROM_SAVE = new Set([
     'recordName', 'presetName', 'presetSelect', 'defPresetSelect',
@@ -1102,6 +1235,7 @@ const EXCLUDED_FROM_SAVE = new Set([
 ]);
 
 const selectedCompareIds = new Set();
+const battleCustomValues = ATTACK_DYNAMIC_IDS.reduce((acc, id) => ({ ...acc, [id]: 0 }), {});
 
 function capturePageDefaults(pageId) {
     const pageEl = document.getElementById(pageId);
@@ -1152,11 +1286,13 @@ function restorePageDefaults(pageId, snapshot) {
 
 function resetAttackInputs() {
     restorePageDefaults('calcPage', INITIAL_ATTACK_SNAPSHOT);
+    syncAllStepperDisplays();
     calculate();
 }
 
 function resetDefenderInputs() {
     restorePageDefaults('defenderPage', INITIAL_DEFENDER_SNAPSHOT);
+    syncAllStepperDisplays();
     updateDefenderUI();
 }
 
@@ -1194,7 +1330,6 @@ function getCheckedValuesFromMap(valuesMap, selectorClass) {
     return list;
 }
 
-// 攻撃側の計算（クリティカルDMGは「+〇〇%」として扱い、最終クリティカル倍率は 1 + (加算合計 / 100)）
 function computeAttackFromValues(valuesMap, dynamicOverrides) {
     const num = (id, fallback = 0) => {
         if (dynamicOverrides && id in dynamicOverrides) return parseFloat(dynamicOverrides[id]) || 0;
@@ -1210,12 +1345,12 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
 
     const atk = num('atk', 0);
     const matk = num('matk', 0);
-    const baseCritBonusPercent = num('critDmg', 0); // +〇〇%
+    const baseCritBonusPercent = num('critDmg', 0);
 
     const moveType = valuesMap.moveType === 'magic' ? 'magic' : 'physical';
     const hits = Math.max(1, int('hits', 1));
     const hitRatio = num('hitRatio', 0) / 100;
-    const moveCritBonusPercent = num('moveCritDmg', 0); // +〇〇%
+    const moveCritBonusPercent = num('moveCritDmg', 0);
     const moveIgnoreDefPct = Math.min(100, Math.max(0, num('moveIgnoreDef', 0)));
     const combo = num('combo', 100) / 100;
     const isAoE = bool('isAoE');
@@ -1306,14 +1441,12 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
     let generalPassiveMul = 1.0;
     let sureStrikeNonCrit = 1.0;
 
-    // 会心DMG加算分の合計（+〇〇%）とその割合（例: +150% -> 1.5）
     const totalCritBonusPercent = baseCritBonusPercent + moveCritBonusPercent + gloryCritBonusPercent + extraCritBonusPercent;
     const totalCritBonusDecimal = totalCritBonusPercent / 100;
 
     if (bool('powerBoost')) {
         const count = Math.max(0, int('powerBoostCount', 1));
         for (let i = 0; i < count; i++) {
-            // 非クリティカル火力に、会心DMG加算分（+〇〇）の10%分を倍率加算
             extraNonCritMultiplier *= (1 + totalCritBonusDecimal * 0.10);
         }
     }
@@ -1397,7 +1530,6 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
         generalPassiveMul *= (1 + debuffWeight * 0.05);
     }
 
-    // 最後のクリティカル倍率は 1 + (加算合計 / 100)（例: +50 -> 1.5倍, +120 -> 2.2倍）
     const critMultiplier = Math.max(1, 1 + totalCritBonusDecimal);
 
     const charge = Math.max(0, int('charge', 0));
@@ -1467,7 +1599,6 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
     };
 }
 
-// 受け側の計算（パッシブ個数＆クリティカルディフェンス反映）
 function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const num = (id, fallback = 0) => {
         if (dynamicOverrides && id in dynamicOverrides) return parseFloat(dynamicOverrides[id]) || 0;
@@ -1482,7 +1613,7 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const bool = (id) => Boolean(valuesMap[id]);
 
     const baseRedRate = Math.min(99, Math.max(0, num('defBaseRedRate', 0)));
-    const critBonusRate = Math.max(0, num('defCritDmgRate', 150)); // +〇〇%
+    const critBonusRate = Math.max(0, num('defCritDmgRate', 150));
     const mana = Math.max(0, num('defMana', 0));
     const coins = Math.max(0, int('defCoins', 0));
 
@@ -1511,18 +1642,14 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
                             getBuffWeight(regen) + getBuffWeight(agility) +
                             getBuffWeight(spellShield);
 
-    // 入力したダメージ減少の倍率
     const inputRedMul = Math.max(0.01, 1 - (baseRedRate / 100));
 
-    // バフによる軽減倍率（バリア: 重み×20%軽減）
     const barrierRedRatio = Math.min(0.95, barrierWeight * 0.20 * catalystMul);
     const buffRedMul = Math.max(0.01, 1 - barrierRedRatio);
 
-    // 成長による軽減倍率
     const growthRedRatio = Math.min(0.95, growth * growthPerStack);
     const growthRedMul = Math.max(0.01, 1 - growthRedRatio);
 
-    // パッシブによる軽減率（各パッシブの個数を反映）
     let passiveRedRatio = 0;
     if (bool('defBarrierEx') && barrier > 0) {
         const cnt = Math.max(0, int('defBarrierExCount', 1));
@@ -1568,7 +1695,6 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
         passiveRedRatio += 0.15 * cnt;
     }
 
-    // クリティカルディフェンス（会心DMG加算分の10%分 × 個数）
     let critDefenseRatio = 0;
     if (bool('defCritDefense')) {
         const cnt = Math.max(0, int('defCritDefenseCount', 1));
@@ -1578,11 +1704,9 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const passiveNonCritRedMul = Math.max(0.01, 1 - passiveRedRatio);
     const passiveCritRedMul = Math.max(0.01, 1 - (passiveRedRatio + critDefenseRatio));
 
-    // それ以外の要素の倍率（バフ × 成長 × パッシブ）
     const otherElementsNonCritMul = Math.max(0.01, buffRedMul * growthRedMul * passiveNonCritRedMul);
     const otherElementsCritMul = Math.max(0.01, buffRedMul * growthRedMul * passiveCritRedMul);
 
-    // 合計軽減倍率（入力ダメージ減少の倍率 × それ以外の要素の倍率）
     const totalNonCritRedMul = Math.max(0.01, inputRedMul * otherElementsNonCritMul);
     const totalCritRedMul = Math.max(0.01, inputRedMul * otherElementsCritMul);
 
@@ -1662,7 +1786,6 @@ function getAffinityMultiplier(attackRes, defRes) {
 function getFinalDamageAgainstDefender(attackRes, defRes) {
     const aff = getAffinityMultiplier(attackRes, defRes);
 
-    // 攻撃側の防御無視倍率（ignoreDefMul）により、軽減倍率の影響を緩和
     const effNonCritRedMul = defRes.totalNonCritRedMul + (1 - defRes.totalNonCritRedMul) * (1 - attackRes.ignoreDefMul);
     const effCritRedMul = defRes.totalCritRedMul + (1 - defRes.totalCritRedMul) * (1 - attackRes.ignoreDefMul);
 
@@ -1674,6 +1797,8 @@ function getFinalDamageAgainstDefender(attackRes, defRes) {
         singleNonCrit: nonCritFinalSingle,
         totalCrit: critFinalSingle * attackRes.hits,
         totalNonCrit: nonCritFinalSingle * attackRes.hits,
+        effNonCritRedMul,
+        effCritRedMul,
         aff
     };
 }
@@ -1723,7 +1848,6 @@ function updateDefenderUI() {
     const vals = getCurrentFormValues();
     const defRes = computeDefenderFromValues(vals, null);
 
-    // クリティカルディフェンス有効時は会心側の倍率、それ以外は非会心側の倍率を表示
     const useCritSide = Boolean(vals.defCritDefense);
     const otherMul = useCritSide ? defRes.otherElementsCritMul : defRes.otherElementsNonCritMul;
     const passiveMul = useCritSide ? defRes.passiveCritRedMul : defRes.passiveNonCritRedMul;
@@ -1750,6 +1874,70 @@ function updateDefenderUI() {
     document.getElementById('defGrowthRedMulDisp').innerText = defRes.growthRedMul.toFixed(2);
     document.getElementById('defPassiveRedMulDisp').innerText = passiveMul.toFixed(2);
     document.getElementById('defTotalRedMulDisp').innerText = totalMul.toFixed(2);
+}
+
+/* --- 全ページ共通ステッパー生成・同期 --- */
+function buildFormStepperCards(containerId, fieldIds) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = fieldIds.map(id => {
+        const el = document.getElementById(id);
+        const val = el ? Math.max(0, parseInt(el.value, 10) || 0) : 0;
+        return `
+            <div class="stepper-card">
+                <span class="stepper-name">${escapeHtml(STEPPER_LABELS[id] || id)}</span>
+                <div class="stepper-controls">
+                    <button type="button" class="step-btn" onclick="stepFormField('${id}', -1)">-</button>
+                    <input type="number" inputmode="numeric" min="0" class="step-val-input" id="fstep_${id}" value="${val}" onchange="setFormField('${id}', this.value)">
+                    <button type="button" class="step-btn" onclick="stepFormField('${id}', 1)">+</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function stepFormField(id, delta) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const next = Math.max(0, (parseInt(el.value, 10) || 0) + delta);
+    el.value = next;
+    const fstep = document.getElementById(`fstep_${id}`);
+    if (fstep) fstep.value = next;
+    calculate();
+}
+
+function setFormField(id, rawVal) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const next = Math.max(0, parseInt(rawVal, 10) || 0);
+    el.value = next;
+    const fstep = document.getElementById(`fstep_${id}`);
+    if (fstep) fstep.value = next;
+    calculate();
+}
+
+function syncAllStepperDisplays() {
+    DYNAMIC_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        const fstep = document.getElementById(`fstep_${id}`);
+        if (el && fstep) {
+            fstep.value = Math.max(0, parseInt(el.value, 10) || 0);
+        }
+    });
+    ATTACK_DYNAMIC_IDS.forEach(id => {
+        const bstep = document.getElementById(`bstep_${id}`);
+        if (bstep) {
+            bstep.value = Math.max(0, parseInt(battleCustomValues[id], 10) || 0);
+        }
+    });
+}
+
+function initAllSteppers() {
+    buildFormStepperCards('atkBuffStepperGrid', ATK_BUFF_IDS);
+    buildFormStepperCards('atkStackStepperGrid', ATK_STACK_IDS);
+    buildFormStepperCards('defBuffStepperGrid', DEF_BUFF_IDS);
+    buildFormStepperCards('defStackStepperGrid', DEF_STACK_IDS);
+    buildBattleStepperGrids();
 }
 
 function readStorage(key) {
@@ -1885,6 +2073,7 @@ function applyDynamicValues(vals) {
             document.getElementById(id).value = vals[id];
         }
     });
+    syncAllStepperDisplays();
 }
 
 function formatPresetSummary(vals) {
@@ -1962,6 +2151,7 @@ function collectDefenderInputs() {
     const ids = [
         'defBaseRedRate', 'defCritDmgRate', 'defMana', 'defCoins',
         'defWeakPhys', 'defWeakMag', 'defResistPhys', 'defResistMag', 'defEnemyMultiHit',
+        ...DEF_BUFF_IDS, ...DEF_STACK_IDS,
         'defBuffCatalyst', 'defHourglass',
         'defBarrierEx', 'defBarrierExCount',
         'defChannelBalance', 'defChannelBalanceCount',
@@ -2009,6 +2199,7 @@ function applyDefenderInputs(data) {
             el.value = data[key];
         }
     });
+    syncAllStepperDisplays();
 }
 
 function saveDefender() {
@@ -2071,6 +2262,75 @@ function renderDefenders() {
     `).join('');
 }
 
+/* --- 比較ページ：バフ（上）とチャージ・成長（下）のステッパー操作 --- */
+function onBattleModeChange() {
+    const mode = document.getElementById('battleDynamicMode').value;
+    const panel = document.getElementById('battleCustomPanel');
+    if (panel) {
+        panel.style.display = mode === 'custom' ? 'block' : 'none';
+    }
+    if (mode === 'custom') {
+        buildBattleStepperGrids();
+    }
+    renderBattleAndCompare();
+}
+
+function renderBattleCardsHtml(ids) {
+    return ids.map(id => {
+        const val = Math.max(0, parseInt(battleCustomValues[id], 10) || 0);
+        return `
+            <div class="stepper-card">
+                <span class="stepper-name">${escapeHtml(STEPPER_LABELS[id] || id)}</span>
+                <div class="stepper-controls">
+                    <button type="button" class="step-btn" onclick="stepBattleValue('${id}', -1)">-</button>
+                    <input type="number" inputmode="numeric" min="0" class="step-val-input" id="bstep_${id}" value="${val}" onchange="setBattleValue('${id}', this.value)">
+                    <button type="button" class="step-btn" onclick="stepBattleValue('${id}', 1)">+</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function buildBattleStepperGrids() {
+    const buffGrid = document.getElementById('battleBuffStepperGrid');
+    const stackGrid = document.getElementById('battleStackStepperGrid');
+    if (buffGrid) buffGrid.innerHTML = renderBattleCardsHtml(ATK_BUFF_IDS);
+    if (stackGrid) stackGrid.innerHTML = renderBattleCardsHtml(ATK_STACK_IDS);
+}
+
+function stepBattleValue(id, delta) {
+    const next = Math.max(0, (parseInt(battleCustomValues[id], 10) || 0) + delta);
+    battleCustomValues[id] = next;
+    const input = document.getElementById(`bstep_${id}`);
+    if (input) input.value = next;
+    renderBattleAndCompare();
+}
+
+function setBattleValue(id, rawVal) {
+    const next = Math.max(0, parseInt(rawVal, 10) || 0);
+    battleCustomValues[id] = next;
+    const input = document.getElementById(`bstep_${id}`);
+    if (input) input.value = next;
+    renderBattleAndCompare();
+}
+
+function syncBattleCustomFromCurrent() {
+    ATTACK_DYNAMIC_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        battleCustomValues[id] = el ? Math.max(0, parseInt(el.value, 10) || 0) : 0;
+    });
+    buildBattleStepperGrids();
+    renderBattleAndCompare();
+}
+
+function clearBattleCustomValues() {
+    ATTACK_DYNAMIC_IDS.forEach(id => {
+        battleCustomValues[id] = 0;
+    });
+    buildBattleStepperGrids();
+    renderBattleAndCompare();
+}
+
 /* --- 対戦結果・攻撃モンスター比較 --- */
 function toggleCompareId(id, checked) {
     if (checked) {
@@ -2081,15 +2341,35 @@ function toggleCompareId(id, checked) {
     renderCompareTable();
 }
 
-function getActiveDefenderRes(dynamicOverrides, opponentMulti) {
+function getActiveDefenderRes(dynamicMode, opponentMulti) {
     const defenders = readStorage(DEFENDERS_KEY);
     const defId = document.getElementById('battleDefenderSelect').value;
     const savedDef = defenders.find(d => d.id === defId);
     const defValues = savedDef ? savedDef.inputs : getCurrentFormValues();
+
+    let defOverrides = null;
+    if (dynamicMode === 'zero') {
+        defOverrides = {
+            defBarrier: 0, defChannel: 0, defMight: 0, defSorcery: 0,
+            defGlory: 0, defSidekick: 0, defRegen: 0, defAgility: 0,
+            defSpellShield: 0, defCharge: 0, defGrowth: 0
+        };
+    }
+
     return {
         label: savedDef ? savedDef.name : '現在の受け側入力値',
-        res: computeDefenderFromValues(defValues, dynamicOverrides, opponentMulti)
+        res: computeDefenderFromValues(defValues, defOverrides, opponentMulti)
     };
+}
+
+function getAttackDynamicOverrides(dynamicMode) {
+    if (dynamicMode === 'zero') {
+        return ATTACK_DYNAMIC_IDS.reduce((acc, k) => ({ ...acc, [k]: 0 }), {});
+    }
+    if (dynamicMode === 'custom') {
+        return { ...battleCustomValues };
+    }
+    return null;
 }
 
 function renderBattleAndCompare() {
@@ -2106,10 +2386,15 @@ function renderBattleAndCompare() {
     }
 
     const dynamicMode = document.getElementById('battleDynamicMode').value;
-    const zeroOverrides = dynamicMode === 'zero'
-        ? DYNAMIC_IDS.reduce((acc, k) => ({ ...acc, [k]: 0 }), {})
-        : null;
+    const panel = document.getElementById('battleCustomPanel');
+    if (panel) {
+        panel.style.display = dynamicMode === 'custom' ? 'block' : 'none';
+    }
+    if (dynamicMode === 'custom') {
+        buildBattleStepperGrids();
+    }
 
+    const atkOverrides = getAttackDynamicOverrides(dynamicMode);
     const records = readStorage(RECORDS_KEY);
     const battleArea = document.getElementById('battleResultArea');
 
@@ -2118,21 +2403,22 @@ function renderBattleAndCompare() {
     } else {
         const fmt = (n) => Math.round(n).toLocaleString();
         const rowsHtml = records.map(r => {
-            const atkRes = computeAttackFromValues(r.inputs, zeroOverrides);
-            const defInfo = getActiveDefenderRes(zeroOverrides, atkRes.isMultiAttack);
+            const atkRes = computeAttackFromValues(r.inputs, atkOverrides);
+            const defInfo = getActiveDefenderRes(dynamicMode, atkRes.isMultiAttack);
             const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res);
 
             const elemsText = (atkRes.atkElements || []).map(k => ELEM_LABELS[k] || k).join('/');
             const affNotes = [];
             if (finalDmg.aff.matchedWeaks.length > 0) affNotes.push(`弱点(${finalDmg.aff.matchedWeaks.join(',')})×1.5`);
             if (finalDmg.aff.matchedResists.length > 0) affNotes.push(`耐性(${finalDmg.aff.matchedResists.join(',')})×0.5`);
-            const affBadge = affNotes.length > 0 ? `<div style="font-size:0.68rem;color:#fde047;">${escapeHtml(affNotes.join(' / '))}</div>` : '';
+            const redInfo = `被ダメ倍率:${finalDmg.effNonCritRedMul.toFixed(2)}/会心${finalDmg.effCritRedMul.toFixed(2)}`;
+            const subLine = `<div style="font-size:0.68rem;color:#94a3b8;">${escapeHtml(redInfo)}${affNotes.length > 0 ? ' / ' + escapeHtml(affNotes.join(' ')) : ''}</div>`;
 
             return `
                 <tr>
                     <td>
                         ${escapeHtml(r.name)}<span class="badge">${escapeHtml(atkRes.moveTypeLabel)}/${escapeHtml(elemsText || '無')}</span>
-                        ${affBadge}
+                        ${subLine}
                     </td>
                     <td>${fmt(finalDmg.singleCrit)}</td>
                     <td>${fmt(finalDmg.totalCrit)}</td>
@@ -2142,7 +2428,7 @@ function renderBattleAndCompare() {
             `;
         }).join('');
 
-        const defCaption = getActiveDefenderRes(zeroOverrides, null).label;
+        const defCaption = getActiveDefenderRes(dynamicMode, null).label;
         battleArea.innerHTML = `
             <div class="saved-sub" style="margin-bottom:6px;">受け対象: <strong>${escapeHtml(defCaption)}</strong></div>
             <table class="compare-table">
@@ -2188,9 +2474,7 @@ function renderCompareTable() {
     const areaEl = document.getElementById('compareTableArea');
     const records = readStorage(RECORDS_KEY);
     const dynamicMode = document.getElementById('battleDynamicMode').value;
-    const zeroOverrides = dynamicMode === 'zero'
-        ? DYNAMIC_IDS.reduce((acc, k) => ({ ...acc, [k]: 0 }), {})
-        : null;
+    const atkOverrides = getAttackDynamicOverrides(dynamicMode);
 
     const targetRecords = selectedCompareIds.size > 0
         ? records.filter(r => selectedCompareIds.has(r.id))
@@ -2203,8 +2487,8 @@ function renderCompareTable() {
 
     const fmt = (n) => Math.round(n).toLocaleString();
     const items = targetRecords.map(r => {
-        const atkRes = computeAttackFromValues(r.inputs, zeroOverrides);
-        const defInfo = getActiveDefenderRes(zeroOverrides, atkRes.isMultiAttack);
+        const atkRes = computeAttackFromValues(r.inputs, atkOverrides);
+        const defInfo = getActiveDefenderRes(dynamicMode, atkRes.isMultiAttack);
         const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res);
         return {
             name: r.name,
@@ -2222,6 +2506,7 @@ function renderCompareTable() {
         return `<td>${escapeHtml(i.atkRes.moveTypeLabel)} / ${escapeHtml(elemsText || '無')} / ${i.atkRes.hits}h</td>`;
     }).join('');
     const rowIgnoreMul = items.map(i => `<td>${i.atkRes.ignoreDefMul.toFixed(2)}倍</td>`).join('');
+    const rowRedMul = items.map(i => `<td>${i.finalDmg.effNonCritRedMul.toFixed(2)}倍</td>`).join('');
     const rowAffMul = items.map(i => `<td>${i.finalDmg.aff.mul.toFixed(2)}倍</td>`).join('');
     const rowSingleCrit = items.map(i => `<td>${fmt(i.finalDmg.singleCrit)}</td>`).join('');
     const rowTotalCrit = items.map(i => {
@@ -2245,6 +2530,7 @@ function renderCompareTable() {
             <tbody>
                 <tr><td>タイプ / 属性 / hit</td>${rowType}</tr>
                 <tr><td>防御無視倍率</td>${rowIgnoreMul}</tr>
+                <tr><td>軽減適用倍率</td>${rowRedMul}</tr>
                 <tr><td>弱点・耐性倍率</td>${rowAffMul}</tr>
                 <tr><td>単発会心ダメ</td>${rowSingleCrit}</tr>
                 <tr><td>総会心ダメ (対最大比)</td>${rowTotalCrit}</tr>
@@ -2258,10 +2544,23 @@ function renderCompareTable() {
 const INITIAL_ATTACK_SNAPSHOT = capturePageDefaults('calcPage');
 const INITIAL_DEFENDER_SNAPSHOT = capturePageDefaults('defenderPage');
 
+initAllSteppers();
+
 document.querySelectorAll('input, select').forEach(el => {
-    if (el.id === 'battleDefenderSelect' || el.id === 'battleDynamicMode') return;
-    el.addEventListener('input', calculate);
-    el.addEventListener('change', calculate);
+    if (
+        el.id === 'battleDefenderSelect' ||
+        el.id === 'battleDynamicMode' ||
+        el.id.startsWith('bstep_') ||
+        el.id.startsWith('fstep_')
+    ) return;
+    el.addEventListener('input', () => {
+        syncAllStepperDisplays();
+        calculate();
+    });
+    el.addEventListener('change', () => {
+        syncAllStepperDisplays();
+        calculate();
+    });
 });
 
 calculate();
