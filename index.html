@@ -557,7 +557,7 @@
                 </div>
             </div>
             <div style="margin-top: 6px; font-size: 0.75rem; color: #93c5fd;">
-                最終クリティカルDMG: <span id="finalCritDmgDisp" style="font-weight:bold;">150%</span>
+                最終クリティカルDMG: <span id="finalCritDmgDisp" style="font-weight:bold;">+150% (2.50倍)</span>
                 / 防御無視倍率: <span id="dispIgnoreDefMul" style="font-weight:bold;color:#4ade80;">1.00</span>
             </div>
             <div class="multiplier-info">
@@ -605,7 +605,7 @@
                 <div class="field"><label>体力</label><input type="number" id="hp" value="3000"></div>
                 <div class="field"><label>攻撃力</label><input type="number" id="atk" value="1000"></div>
                 <div class="field"><label>魔法力</label><input type="number" id="matk" value="1000"></div>
-                <div class="field"><label>クリティカルDMG (%)</label><input type="number" id="critDmg" value="150"></div>
+                <div class="field"><label>クリティカルDMG (+%)</label><input type="number" id="critDmg" value="150"></div>
             </div>
         </div>
 
@@ -623,7 +623,7 @@
                 <div class="field"><label>hit数</label><input type="number" id="hits" value="3" min="1"></div>
                 <div class="field"><label>hitあたりの倍率 (%)</label><input type="number" id="hitRatio" value="70"></div>
                 <div class="field"><label>総合倍率 (%)</label><input type="text" id="totalRatio" readonly value="210%"></div>
-                <div class="field"><label>技による会心DMG上昇 (%)</label><input type="number" id="moveCritDmg" value="0"></div>
+                <div class="field"><label>技による会心DMG上昇 (+%)</label><input type="number" id="moveCritDmg" value="0"></div>
                 <div class="field"><label>攻撃アクション防御無視率 (%)</label><input type="number" id="moveIgnoreDef" value="0" min="0" max="100" step="0.1"></div>
                 <div class="field"><label>コンボ倍率 (%)</label><input type="number" id="combo" value="100"></div>
             </div>
@@ -725,7 +725,7 @@
 
                     <div style="border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 4px;">
                         <div class="passive-row">
-                            <label class="checkbox-item"><input type="checkbox" id="powerBoost"> 威力底上げ (非クリに最終会心DMG10%分)</label>
+                            <label class="checkbox-item"><input type="checkbox" id="powerBoost"> 威力底上げ (非クリに会心DMG加算分の10%分)</label>
                             <input type="number" id="powerBoostCount" value="1" min="0">
                         </div>
                         <div class="passive-row">
@@ -905,7 +905,7 @@
                     <input type="number" id="defBaseRedRate" value="0" min="0" max="99" step="0.1">
                 </div>
                 <div class="field">
-                    <label>会心DMG率 (%)</label>
+                    <label>会心DMG (+%)</label>
                     <input type="number" id="defCritDmgRate" value="150" min="0" step="0.1">
                 </div>
                 <div class="field">
@@ -1031,7 +1031,7 @@
                         <input type="number" id="defMassProtectorCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
-                        <label class="checkbox-item"><input type="checkbox" id="defCritDefense"> クリティカルディフェンス (会心DMG率の10%分減少)</label>
+                        <label class="checkbox-item"><input type="checkbox" id="defCritDefense"> クリティカルディフェンス (会心DMG加算分の10%分減少)</label>
                         <input type="number" id="defCritDefenseCount" value="1" min="0">
                     </div>
                     <div class="passive-row">
@@ -1194,7 +1194,7 @@ function getCheckedValuesFromMap(valuesMap, selectorClass) {
     return list;
 }
 
-// 攻撃側の計算（防御無視倍率・属性含む）
+// 攻撃側の計算（クリティカルDMGは「+〇〇%」として扱い、最終クリティカル倍率は 1 + (加算合計 / 100)）
 function computeAttackFromValues(valuesMap, dynamicOverrides) {
     const num = (id, fallback = 0) => {
         if (dynamicOverrides && id in dynamicOverrides) return parseFloat(dynamicOverrides[id]) || 0;
@@ -1210,12 +1210,12 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
 
     const atk = num('atk', 0);
     const matk = num('matk', 0);
-    const baseCritDmg = num('critDmg', 0);
+    const baseCritBonusPercent = num('critDmg', 0); // +〇〇%
 
     const moveType = valuesMap.moveType === 'magic' ? 'magic' : 'physical';
     const hits = Math.max(1, int('hits', 1));
     const hitRatio = num('hitRatio', 0) / 100;
-    const moveCritDmg = num('moveCritDmg', 0);
+    const moveCritBonusPercent = num('moveCritDmg', 0); // +〇〇%
     const moveIgnoreDefPct = Math.min(100, Math.max(0, num('moveIgnoreDef', 0)));
     const combo = num('combo', 100) / 100;
     const isAoE = bool('isAoE');
@@ -1251,8 +1251,8 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
     let sorceryBuff = 1.0;
     if (sorcery > 0) sorceryBuff = 1.0 + (0.2 + 0.1 * (sorcery - 1)) * catalystMultiplier;
 
-    let gloryCritDmg = 0;
-    if (glory > 0) gloryCritDmg = (20 + 10 * (glory - 1)) * catalystMultiplier;
+    let gloryCritBonusPercent = 0;
+    if (glory > 0) gloryCritBonusPercent = (20 + 10 * (glory - 1)) * catalystMultiplier;
 
     let ignoreDefMul = Math.max(0, 1 - moveIgnoreDefPct / 100);
     if (bool('mightPiercer') && might > 0) {
@@ -1275,7 +1275,7 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
     let passiveMultiplier = 1.0;
     let extraBuffMultiplier = 1.0;
     let extraNonCritMultiplier = 1.0;
-    let extraCritRateAdd = 0;
+    let extraCritBonusPercent = 0;
 
     if (bool('heroism')) {
         const hCount = Math.max(0, int('heroismCount', 1));
@@ -1299,20 +1299,22 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
 
     if (bool('gloriousSpark') && glory > 0) extraBuffMultiplier *= (1 + gloryWeight * 0.40);
     if (bool('channelBalance') && channel > 0) extraBuffMultiplier *= (1 + channelWeight * 0.075);
-    if (bool('gloryEx') && glory > 0) extraCritRateAdd += gloryWeight * 20;
+    if (bool('gloryEx') && glory > 0) extraCritBonusPercent += gloryWeight * 20;
     if (bool('assaultEx')) extraBuffMultiplier *= (1 + (mightWeight + gloryWeight + sorceryWeight) * 0.03);
     if (bool('immutableGlory') && glory > 0) extraNonCritMultiplier *= (1 + gloryWeight * 0.15);
 
     let generalPassiveMul = 1.0;
     let sureStrikeNonCrit = 1.0;
 
-    const tempCritDmgPercent = baseCritDmg + moveCritDmg + gloryCritDmg + extraCritRateAdd;
-    const tempCritDmgDecimal = tempCritDmgPercent / 100;
+    // 会心DMG加算分の合計（+〇〇%）とその割合（例: +150% -> 1.5）
+    const totalCritBonusPercent = baseCritBonusPercent + moveCritBonusPercent + gloryCritBonusPercent + extraCritBonusPercent;
+    const totalCritBonusDecimal = totalCritBonusPercent / 100;
 
     if (bool('powerBoost')) {
         const count = Math.max(0, int('powerBoostCount', 1));
         for (let i = 0; i < count; i++) {
-            extraNonCritMultiplier *= (1 + tempCritDmgDecimal * 0.10);
+            // 非クリティカル火力に、会心DMG加算分（+〇〇）の10%分を倍率加算
+            extraNonCritMultiplier *= (1 + totalCritBonusDecimal * 0.10);
         }
     }
     if (bool('immovable')) {
@@ -1395,8 +1397,8 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
         generalPassiveMul *= (1 + debuffWeight * 0.05);
     }
 
-    const finalCritDmgPercent = tempCritDmgPercent;
-    const finalCritDmgDecimal = tempCritDmgDecimal;
+    // 最後のクリティカル倍率は 1 + (加算合計 / 100)（例: +50 -> 1.5倍, +120 -> 2.2倍）
+    const critMultiplier = Math.max(1, 1 + totalCritBonusDecimal);
 
     const charge = Math.max(0, int('charge', 0));
     const chargeAmp = Math.max(0, int('chargeAmp', 0));
@@ -1442,7 +1444,7 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
     const totalTypeBuff = typeBuff * extraBuffMultiplier * passiveMultiplier * generalPassiveMul;
 
     const singleNonCritRaw = baseStat * hitRatio * totalTypeBuff * extraNonCritMultiplier * sureStrikeNonCrit * chargeMul * growthMul * nonCritEquipMul * cookieMul * combo;
-    const singleCritRaw = baseStat * hitRatio * totalTypeBuff * chargeMul * growthMul * critEquipMul * cookieMul * finalCritDmgDecimal * combo;
+    const singleCritRaw = baseStat * hitRatio * totalTypeBuff * chargeMul * growthMul * critEquipMul * cookieMul * critMultiplier * combo;
 
     return {
         moveType,
@@ -1451,7 +1453,8 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
         isMultiAttack: isAoE || hits > 1,
         hits,
         hitRatioVal: hits * (hitRatio * 100),
-        finalCritDmgPercent,
+        totalCritBonusPercent,
+        critMultiplier,
         ignoreDefMul,
         buffMul: typeBuff * extraBuffMultiplier,
         passiveMul: passiveMultiplier * generalPassiveMul,
@@ -1479,7 +1482,7 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const bool = (id) => Boolean(valuesMap[id]);
 
     const baseRedRate = Math.min(99, Math.max(0, num('defBaseRedRate', 0)));
-    const critDmgRate = Math.max(0, num('defCritDmgRate', 150));
+    const critBonusRate = Math.max(0, num('defCritDmgRate', 150)); // +〇〇%
     const mana = Math.max(0, num('defMana', 0));
     const coins = Math.max(0, int('defCoins', 0));
 
@@ -1565,11 +1568,11 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
         passiveRedRatio += 0.15 * cnt;
     }
 
-    // クリティカルディフェンス（会心DMG率の10%分 × 個数）
+    // クリティカルディフェンス（会心DMG加算分の10%分 × 個数）
     let critDefenseRatio = 0;
     if (bool('defCritDefense')) {
         const cnt = Math.max(0, int('defCritDefenseCount', 1));
-        critDefenseRatio = (critDmgRate / 100) * 0.10 * cnt;
+        critDefenseRatio = (critBonusRate / 100) * 0.10 * cnt;
     }
 
     const passiveNonCritRedMul = Math.max(0.01, 1 - passiveRedRatio);
@@ -1592,7 +1595,7 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
 
     return {
         baseRedRate,
-        critDmgRate,
+        critBonusRate,
         inputRedMul,
         buffRedMul,
         growthRedMul,
@@ -1697,7 +1700,8 @@ function calculate() {
     document.getElementById('totalNonCritDamage').innerText = fmt(res.totalNonCritRaw);
     document.getElementById('critDamage').innerText = fmt(res.singleCritRaw);
     document.getElementById('nonCritDamage').innerText = fmt(res.singleNonCritRaw);
-    document.getElementById('finalCritDmgDisp').innerText = res.finalCritDmgPercent.toFixed(1) + "%";
+    const sign = res.totalCritBonusPercent >= 0 ? '+' : '';
+    document.getElementById('finalCritDmgDisp').innerText = `${sign}${res.totalCritBonusPercent.toFixed(1)}% (${res.critMultiplier.toFixed(2)}倍)`;
     document.getElementById('dispIgnoreDefMul').innerText = res.ignoreDefMul.toFixed(2);
     
     document.getElementById('dispBuffMul').innerText = res.buffMul.toFixed(2);
@@ -2057,7 +2061,7 @@ function renderDefenders() {
         <div class="saved-item">
             <div class="saved-info">
                 <span class="saved-name">${escapeHtml(d.name)}</span>
-                <div class="saved-sub">減少率:${d.baseRedRate}% / 会心DMG率:${d.critDmgRate}%</div>
+                <div class="saved-sub">減少率:${d.baseRedRate}% / 会心DMG:+${d.critDmgRate}%</div>
             </div>
             <div class="saved-actions">
                 <button type="button" class="btn btn-load" onclick="loadDefender('${escapeHtml(d.id)}')">呼出</button>
