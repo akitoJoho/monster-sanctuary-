@@ -1235,13 +1235,38 @@ const EXCLUDED_FROM_SAVE = new Set([
 ]);
 
 const selectedCompareIds = new Set();
+const dynamicState = DYNAMIC_IDS.reduce((acc, id) => ({ ...acc, [id]: 0 }), {});
 const battleCustomValues = ATTACK_DYNAMIC_IDS.reduce((acc, id) => ({ ...acc, [id]: 0 }), {});
+
+function ensureDynamicInputs() {
+    const ensureInContainer = (containerId, ids) => {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        ids.forEach(id => {
+            if (!document.getElementById(id)) {
+                const hiddenInput = document.createElement('input');
+                hiddenInput.type = 'number';
+                hiddenInput.id = id;
+                hiddenInput.value = String(dynamicState[id] || 0);
+                hiddenInput.min = '0';
+                hiddenInput.style.display = 'none';
+                container.appendChild(hiddenInput);
+            }
+        });
+    };
+
+    ensureInContainer('atkBuffStepperGrid', ATK_BUFF_IDS);
+    ensureInContainer('atkStackStepperGrid', ATK_STACK_IDS);
+    ensureInContainer('defBuffStepperGrid', DEF_BUFF_IDS);
+    ensureInContainer('defStackStepperGrid', DEF_STACK_IDS);
+}
 
 function capturePageDefaults(pageId) {
     const pageEl = document.getElementById(pageId);
     const snapshot = {
         fields: {},
-        checkboxGroups: {}
+        checkboxGroups: {},
+        dynamic: { ...dynamicState }
     };
     if (!pageEl) return snapshot;
 
@@ -1282,6 +1307,17 @@ function restorePageDefaults(pageId, snapshot) {
             el.checked = checkedVals.includes(el.value);
         });
     });
+
+    if (snapshot.dynamic) {
+        const targetIds = pageId === 'calcPage'
+            ? ATTACK_DYNAMIC_IDS
+            : [...DEF_BUFF_IDS, ...DEF_STACK_IDS];
+        targetIds.forEach(id => {
+            if (id in snapshot.dynamic) {
+                setDynamicValue(id, snapshot.dynamic[id], false);
+            }
+        });
+    }
 }
 
 function resetAttackInputs() {
@@ -1333,21 +1369,23 @@ function getCheckedValuesFromMap(valuesMap, selectorClass) {
 function computeAttackFromValues(valuesMap, dynamicOverrides) {
     const num = (id, fallback = 0) => {
         if (dynamicOverrides && id in dynamicOverrides) return parseFloat(dynamicOverrides[id]) || 0;
-        const parsed = parseFloat(valuesMap[id]);
+        if (id in dynamicState && (!valuesMap || !(id in valuesMap))) return parseFloat(dynamicState[id]) || 0;
+        const parsed = valuesMap ? parseFloat(valuesMap[id]) : NaN;
         return Number.isNaN(parsed) ? fallback : parsed;
     };
     const int = (id, fallback = 0) => {
         if (dynamicOverrides && id in dynamicOverrides) return parseInt(dynamicOverrides[id], 10) || 0;
-        const parsed = parseInt(valuesMap[id], 10);
+        if (id in dynamicState && (!valuesMap || !(id in valuesMap))) return parseInt(dynamicState[id], 10) || 0;
+        const parsed = valuesMap ? parseInt(valuesMap[id], 10) : NaN;
         return Number.isNaN(parsed) ? fallback : parsed;
     };
-    const bool = (id) => Boolean(valuesMap[id]);
+    const bool = (id) => Boolean(valuesMap && valuesMap[id]);
 
     const atk = num('atk', 0);
     const matk = num('matk', 0);
     const baseCritBonusPercent = num('critDmg', 0);
 
-    const moveType = valuesMap.moveType === 'magic' ? 'magic' : 'physical';
+    const moveType = valuesMap && valuesMap.moveType === 'magic' ? 'magic' : 'physical';
     const hits = Math.max(1, int('hits', 1));
     const hitRatio = num('hitRatio', 0) / 100;
     const moveCritBonusPercent = num('moveCritDmg', 0);
@@ -1602,15 +1640,17 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
 function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const num = (id, fallback = 0) => {
         if (dynamicOverrides && id in dynamicOverrides) return parseFloat(dynamicOverrides[id]) || 0;
-        const parsed = parseFloat(valuesMap[id]);
+        if (id in dynamicState && (!valuesMap || !(id in valuesMap))) return parseFloat(dynamicState[id]) || 0;
+        const parsed = valuesMap ? parseFloat(valuesMap[id]) : NaN;
         return Number.isNaN(parsed) ? fallback : parsed;
     };
     const int = (id, fallback = 0) => {
         if (dynamicOverrides && id in dynamicOverrides) return parseInt(dynamicOverrides[id], 10) || 0;
-        const parsed = parseInt(valuesMap[id], 10);
+        if (id in dynamicState && (!valuesMap || !(id in valuesMap))) return parseInt(dynamicState[id], 10) || 0;
+        const parsed = valuesMap ? parseInt(valuesMap[id], 10) : NaN;
         return Number.isNaN(parsed) ? fallback : parsed;
     };
-    const bool = (id) => Boolean(valuesMap[id]);
+    const bool = (id) => Boolean(valuesMap && valuesMap[id]);
 
     const baseRedRate = Math.min(99, Math.max(0, num('defBaseRedRate', 0)));
     const critBonusRate = Math.max(0, num('defCritDmgRate', 150));
@@ -1804,7 +1844,7 @@ function getFinalDamageAgainstDefender(attackRes, defRes) {
 }
 
 function getCurrentFormValues() {
-    const map = {};
+    const map = { ...dynamicState };
     document.querySelectorAll('input, select').forEach(el => {
         if (!el.id) return;
         map[el.id] = (el.type === 'checkbox') ? el.checked : el.value;
@@ -1877,62 +1917,69 @@ function updateDefenderUI() {
 }
 
 /* --- 全ページ共通ステッパー生成・同期 --- */
+function setDynamicValue(id, rawVal, syncBox = true) {
+    if (!(id in dynamicState)) return;
+    const next = Math.max(0, parseInt(rawVal, 10) || 0);
+    dynamicState[id] = next;
+    const hidden = document.getElementById(id);
+    if (hidden) hidden.value = String(next);
+    const fstep = document.getElementById(`fstep_${id}`);
+    if (fstep && syncBox) {
+        fstep.value = String(next);
+    }
+}
+
+function stepFormField(id, delta) {
+    if (!(id in dynamicState)) return;
+    const next = Math.max(0, (parseInt(dynamicState[id], 10) || 0) + delta);
+    setDynamicValue(id, next, true);
+    calculate();
+}
+
+function setFormField(id, rawVal) {
+    if (!(id in dynamicState)) return;
+    const next = Math.max(0, parseInt(rawVal, 10) || 0);
+    setDynamicValue(id, next, false);
+    calculate();
+}
+
 function buildFormStepperCards(containerId, fieldIds) {
     const container = document.getElementById(containerId);
     if (!container) return;
     container.innerHTML = fieldIds.map(id => {
-        const el = document.getElementById(id);
-        const val = el ? Math.max(0, parseInt(el.value, 10) || 0) : 0;
+        const val = Math.max(0, parseInt(dynamicState[id], 10) || 0);
         return `
             <div class="stepper-card">
                 <span class="stepper-name">${escapeHtml(STEPPER_LABELS[id] || id)}</span>
                 <div class="stepper-controls">
-                    <button type="button" class="step-btn" onclick="stepFormField('${id}', -1)">-</button>
-                    <input type="number" inputmode="numeric" min="0" class="step-val-input" id="fstep_${id}" value="${val}" onchange="setFormField('${id}', this.value)">
-                    <button type="button" class="step-btn" onclick="stepFormField('${id}', 1)">+</button>
+                    <button type="button" class="step-btn" data-step-target="${id}" data-step-delta="-1">-</button>
+                    <input type="number" inputmode="numeric" min="0" class="step-val-input" id="fstep_${id}" data-step-input="${id}" value="${val}">
+                    <button type="button" class="step-btn" data-step-target="${id}" data-step-delta="1">+</button>
                 </div>
             </div>
         `;
     }).join('');
 }
 
-function stepFormField(id, delta) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const next = Math.max(0, (parseInt(el.value, 10) || 0) + delta);
-    el.value = next;
-    const fstep = document.getElementById(`fstep_${id}`);
-    if (fstep) fstep.value = next;
-    calculate();
-}
-
-function setFormField(id, rawVal) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const next = Math.max(0, parseInt(rawVal, 10) || 0);
-    el.value = next;
-    const fstep = document.getElementById(`fstep_${id}`);
-    if (fstep) fstep.value = next;
-    calculate();
-}
-
 function syncAllStepperDisplays() {
     DYNAMIC_IDS.forEach(id => {
-        const el = document.getElementById(id);
+        const next = Math.max(0, parseInt(dynamicState[id], 10) || 0);
+        dynamicState[id] = next;
+        const hidden = document.getElementById(id);
+        if (hidden) hidden.value = String(next);
         const fstep = document.getElementById(`fstep_${id}`);
-        if (el && fstep) {
-            fstep.value = Math.max(0, parseInt(el.value, 10) || 0);
-        }
+        if (fstep) fstep.value = String(next);
     });
     ATTACK_DYNAMIC_IDS.forEach(id => {
         const bstep = document.getElementById(`bstep_${id}`);
         if (bstep) {
-            bstep.value = Math.max(0, parseInt(battleCustomValues[id], 10) || 0);
+            bstep.value = String(Math.max(0, parseInt(battleCustomValues[id], 10) || 0));
         }
     });
 }
 
 function initAllSteppers() {
+    ensureDynamicInputs();
     buildFormStepperCards('atkBuffStepperGrid', ATK_BUFF_IDS);
     buildFormStepperCards('atkStackStepperGrid', ATK_STACK_IDS);
     buildFormStepperCards('defBuffStepperGrid', DEF_BUFF_IDS);
@@ -2061,7 +2108,7 @@ function renderRecords() {
 function collectDynamicValues() {
     const vals = {};
     DYNAMIC_IDS.forEach(id => {
-        vals[id] = Math.max(0, parseInt(document.getElementById(id).value) || 0);
+        vals[id] = Math.max(0, parseInt(dynamicState[id], 10) || 0);
     });
     return vals;
 }
@@ -2070,7 +2117,7 @@ function applyDynamicValues(vals) {
     if (!vals) return;
     DYNAMIC_IDS.forEach(id => {
         if (id in vals) {
-            document.getElementById(id).value = vals[id];
+            setDynamicValue(id, vals[id], true);
         }
     });
     syncAllStepperDisplays();
@@ -2165,7 +2212,7 @@ function collectDefenderInputs() {
         'defHeroDefense', 'defHeroDefenseCount',
         'defShelter', 'defShelterCount'
     ];
-    const data = {};
+    const data = { ...dynamicState };
     ids.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -2189,6 +2236,10 @@ function applyDefenderInputs(data) {
             document.querySelectorAll('.def-resist-check').forEach(el => {
                 el.checked = data[key].includes(el.value);
             });
+            return;
+        }
+        if (key in dynamicState) {
+            setDynamicValue(key, data[key], true);
             return;
         }
         const el = document.getElementById(key);
@@ -2282,9 +2333,9 @@ function renderBattleCardsHtml(ids) {
             <div class="stepper-card">
                 <span class="stepper-name">${escapeHtml(STEPPER_LABELS[id] || id)}</span>
                 <div class="stepper-controls">
-                    <button type="button" class="step-btn" onclick="stepBattleValue('${id}', -1)">-</button>
-                    <input type="number" inputmode="numeric" min="0" class="step-val-input" id="bstep_${id}" value="${val}" onchange="setBattleValue('${id}', this.value)">
-                    <button type="button" class="step-btn" onclick="stepBattleValue('${id}', 1)">+</button>
+                    <button type="button" class="step-btn" data-bstep-target="${id}" data-step-delta="-1">-</button>
+                    <input type="number" inputmode="numeric" min="0" class="step-val-input" id="bstep_${id}" data-bstep-input="${id}" value="${val}">
+                    <button type="button" class="step-btn" data-bstep-target="${id}" data-step-delta="1">+</button>
                 </div>
             </div>
         `;
@@ -2302,7 +2353,7 @@ function stepBattleValue(id, delta) {
     const next = Math.max(0, (parseInt(battleCustomValues[id], 10) || 0) + delta);
     battleCustomValues[id] = next;
     const input = document.getElementById(`bstep_${id}`);
-    if (input) input.value = next;
+    if (input) input.value = String(next);
     renderBattleAndCompare();
 }
 
@@ -2310,14 +2361,15 @@ function setBattleValue(id, rawVal) {
     const next = Math.max(0, parseInt(rawVal, 10) || 0);
     battleCustomValues[id] = next;
     const input = document.getElementById(`bstep_${id}`);
-    if (input) input.value = next;
+    if (input && String(next) !== String(rawVal)) {
+        input.value = String(next);
+    }
     renderBattleAndCompare();
 }
 
 function syncBattleCustomFromCurrent() {
     ATTACK_DYNAMIC_IDS.forEach(id => {
-        const el = document.getElementById(id);
-        battleCustomValues[id] = el ? Math.max(0, parseInt(el.value, 10) || 0) : 0;
+        battleCustomValues[id] = Math.max(0, parseInt(dynamicState[id], 10) || 0);
     });
     buildBattleStepperGrids();
     renderBattleAndCompare();
@@ -2541,26 +2593,59 @@ function renderCompareTable() {
     `;
 }
 
+initAllSteppers();
+
 const INITIAL_ATTACK_SNAPSHOT = capturePageDefaults('calcPage');
 const INITIAL_DEFENDER_SNAPSHOT = capturePageDefaults('defenderPage');
 
-initAllSteppers();
+document.addEventListener('click', (e) => {
+    const stepBtn = e.target.closest('button[data-step-target]');
+    if (stepBtn) {
+        const targetId = stepBtn.getAttribute('data-step-target');
+        const delta = parseInt(stepBtn.getAttribute('data-step-delta'), 10) || 0;
+        stepFormField(targetId, delta);
+        return;
+    }
 
-document.querySelectorAll('input, select').forEach(el => {
-    if (
-        el.id === 'battleDefenderSelect' ||
-        el.id === 'battleDynamicMode' ||
-        el.id.startsWith('bstep_') ||
-        el.id.startsWith('fstep_')
-    ) return;
-    el.addEventListener('input', () => {
-        syncAllStepperDisplays();
+    const bstepBtn = e.target.closest('button[data-bstep-target]');
+    if (bstepBtn) {
+        const targetId = bstepBtn.getAttribute('data-bstep-target');
+        const delta = parseInt(bstepBtn.getAttribute('data-step-delta'), 10) || 0;
+        stepBattleValue(targetId, delta);
+    }
+});
+
+document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.matches('input[data-step-input]')) {
+        const targetId = el.getAttribute('data-step-input');
+        setFormField(targetId, el.value);
+        return;
+    }
+    if (el.matches('input[data-bstep-input]')) {
+        const targetId = el.getAttribute('data-bstep-input');
+        setBattleValue(targetId, el.value);
+        return;
+    }
+    if (el.id === 'battleDefenderSelect' || el.id === 'battleDynamicMode') return;
+    calculate();
+});
+
+document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.matches('input[data-step-input]')) {
+        const targetId = el.getAttribute('data-step-input');
+        setDynamicValue(targetId, el.value, true);
         calculate();
-    });
-    el.addEventListener('change', () => {
-        syncAllStepperDisplays();
-        calculate();
-    });
+        return;
+    }
+    if (el.matches('input[data-bstep-input]')) {
+        const targetId = el.getAttribute('data-bstep-input');
+        setBattleValue(targetId, el.value);
+        return;
+    }
+    if (el.id === 'battleDefenderSelect' || el.id === 'battleDynamicMode') return;
+    calculate();
 });
 
 calculate();
