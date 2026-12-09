@@ -55,13 +55,32 @@
         <div class="card">
             <div class="card-header-row">
                 <h2>保存・プリセット</h2>
-                <button type="button" class="btn btn-reset" id="resetAttackBtn">攻撃入力リセット</button>
+                <div class="button-pair">
+                    <button type="button" class="btn" id="toggleRecordListBtn">リスト収納</button>
+                    <button type="button" class="btn btn-reset" id="resetAttackBtn">攻撃入力リセット</button>
+                </div>
             </div>
 
-            <div class="mini-label">攻撃モンスター構成の保存（バフ・チャージ・成長以外）</div>
+            <div class="mini-label">攻撃モンスター構成の保存・整理・編集（バフ・チャージ・成長以外）</div>
             <div class="compact-row">
                 <input type="text" id="recordName" placeholder="構成名（例: 物理アタッカー）">
+                <input type="text" id="recordTag" class="tag-input" placeholder="タグ/メモ（任意）">
                 <button type="button" class="btn btn-save" id="saveRecordBtn">保存</button>
+            </div>
+
+            <div class="list-toolbar">
+                <input type="search" id="recordSearchInput" class="search-input" placeholder="構成名・タグ・タイプで絞り込み...">
+                <select id="recordTypeFilter" class="filter-select" aria-label="技タイプ絞り込み">
+                    <option value="all">全タイプ</option>
+                    <option value="physical">物理</option>
+                    <option value="magic">魔法</option>
+                </select>
+                <select id="recordSortSelect" class="filter-select" aria-label="並び順">
+                    <option value="pin_newest">★優先・新しい順</option>
+                    <option value="pin_name">★優先・名前順</option>
+                    <option value="pin_crit">★優先・総会心順</option>
+                </select>
+                <button type="button" class="btn btn-reset" id="clearRecordFilterBtn">条件クリア</button>
             </div>
             <div id="savedList" class="saved-list"></div>
 
@@ -319,7 +338,10 @@
             </div>
 
             <div class="affinity-summary-line">
-                弱点: <span id="defWeakDisp" class="highlight-yellow">なし</span>
+                体力: <span id="defHpDisp" class="highlight-blue">5,000</span>
+                / シールド: <span id="defShieldDisp" class="text-accent">0</span>
+                / バリア: <span id="defBarrierDisp" class="highlight-yellow">0個</span>
+                / 弱点: <span id="defWeakDisp" class="highlight-yellow">なし</span>
                 / 耐性: <span id="defResistDisp" class="highlight-green">なし</span>
             </div>
 
@@ -334,13 +356,26 @@
         <div class="card">
             <div class="card-header-row">
                 <h2>受けモンスター 保存・プリセット</h2>
-                <button type="button" class="btn btn-reset" id="resetDefenderBtn">受け入力リセット</button>
+                <div class="button-pair">
+                    <button type="button" class="btn" id="toggleDefenderListBtn">リスト収納</button>
+                    <button type="button" class="btn btn-reset" id="resetDefenderBtn">受け入力リセット</button>
+                </div>
             </div>
 
-            <div class="mini-label">受けモンスターの保存・取り出し</div>
+            <div class="mini-label">受けモンスターの保存・整理・編集</div>
             <div class="compact-row">
                 <input type="text" id="defSaveName" placeholder="受けモンスター名（例: 物理受けタンク）">
+                <input type="text" id="defSaveTag" class="tag-input" placeholder="タグ/メモ（任意）">
                 <button type="button" class="btn btn-save" id="saveDefenderBtn">保存</button>
+            </div>
+            <div class="list-toolbar">
+                <input type="search" id="defenderSearchInput" class="search-input" placeholder="受けモンスター名・タグで絞り込み...">
+                <select id="defenderSortSelect" class="filter-select" aria-label="受け並び順">
+                    <option value="pin_newest">★優先・新しい順</option>
+                    <option value="pin_name">★優先・名前順</option>
+                    <option value="pin_hp">★優先・HP+盾順</option>
+                </select>
+                <button type="button" class="btn btn-reset" id="clearDefenderFilterBtn">条件クリア</button>
             </div>
             <div id="defenderList" class="saved-list"></div>
 
@@ -356,8 +391,17 @@
         </div>
 
         <div class="card">
-            <h2>受け側 ステータス・弱点・耐性</h2>
-            <div class="grid-2">
+            <h2>受け側 体力・シールド・バリア・弱点・耐性</h2>
+
+            <div class="grid-2 spaced-top-sm">
+                <div class="field">
+                    <label for="defHp">体力 (HP)</label>
+                    <input type="number" inputmode="numeric" id="defHp" value="5000" min="1">
+                </div>
+                <div class="field">
+                    <label for="defShield">シールド (最大: 体力と同値)</label>
+                    <input type="number" inputmode="numeric" id="defShield" value="0" min="0">
+                </div>
                 <div class="field">
                     <label for="defBaseRedRate">ダメージ減少率 (%)</label>
                     <input type="number" inputmode="decimal" id="defBaseRedRate" value="0" min="0" max="99" step="0.1">
@@ -504,6 +548,29 @@
                     <option value="zero">バフ・チャージ・成長：0固定（基礎比較）</option>
                     <option value="custom">バフ・チャージ・成長：比較ページで個別指定</option>
                 </select>
+                <select id="battleActionCount" class="filter-select" aria-label="行動回数">
+                    <option value="1">1行動（単発）</option>
+                    <option value="2">2行動累計</option>
+                    <option value="3">3行動累計</option>
+                </select>
+            </div>
+
+            <div class="ko-legend-bar">
+                <span class="ko-pill ko-yes">■ 本体撃破（総ダメ ≥ HP + シールド）</span>
+                <span class="ko-pill ko-shield">■ 盾割・残HP</span>
+                <span class="ko-pill ko-no">■ 残盾 / 残HP</span>
+                <span id="battleTargetHpSummary" class="table-sub-note"></span>
+            </div>
+
+            <div class="quick-barrier-bar spaced-top-sm">
+                <div class="quick-barrier-title">
+                    🛡️ 受け側バリアを1つずつ追加（重み: 1個目1.0 / 2個目以降+0.5・1個あたり20%軽減）
+                </div>
+                <div class="stepper-controls">
+                    <button type="button" class="step-btn" id="quickBarrierMinusBtn">-</button>
+                    <input type="number" inputmode="numeric" min="0" class="step-val-input" id="quickBarrierInput" value="0">
+                    <button type="button" class="step-btn" id="quickBarrierPlusBtn">+</button>
+                </div>
             </div>
 
             <div id="battleCustomPanel" class="battle-custom-box hidden">
@@ -537,20 +604,20 @@
         </div>
 
         <div class="card">
-            <h2>バフ・スタック追加ごとのダメージ＆伸び率グラフ</h2>
+            <h2>バフ・スタック追加ごとのダメージ＆伸び率グラフ（0〜10個）</h2>
             <div class="compact-row">
                 <select id="growthTargetSelect" aria-label="増やすバフ・スタック">
-                    <option value="might">マイト (0〜5)</option>
-                    <option value="sorcery">ソーサリー (0〜5)</option>
-                    <option value="glory">グローリー (0〜5)</option>
-                    <option value="sidekick">サイドキック (0〜5)</option>
-                    <option value="channel">チャンネル (0〜5)</option>
-                    <option value="regen">再生 (0〜5)</option>
-                    <option value="barrier">バリア (0〜5)</option>
-                    <option value="agility">アジリティ (0〜5)</option>
-                    <option value="spellShield">スペルシールド (0〜5)</option>
-                    <option value="charge">チャージ (0〜5)</option>
-                    <option value="growth">成長 (0〜5)</option>
+                    <option value="might">マイト (0〜10)</option>
+                    <option value="sorcery">ソーサリー (0〜10)</option>
+                    <option value="glory">グローリー (0〜10)</option>
+                    <option value="sidekick">サイドキック (0〜10)</option>
+                    <option value="channel">チャンネル (0〜10)</option>
+                    <option value="regen">再生 (0〜10)</option>
+                    <option value="barrier">バリア (0〜10)</option>
+                    <option value="agility">アジリティ (0〜10)</option>
+                    <option value="spellShield">スペルシールド (0〜10)</option>
+                    <option value="charge">チャージ (0〜10)</option>
+                    <option value="growth">成長 (0〜10)</option>
                 </select>
                 <button type="button" class="btn" id="resetGrowthKindsBtn">会心/非会心を自動判定に戻す</button>
             </div>
@@ -567,6 +634,39 @@
             <div id="growthTableArea" class="table-wrap"></div>
         </div>
     </section>
+</div>
+
+<!-- 保存済みモンスター編集モーダル -->
+<div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-card">
+        <div class="card-header-row">
+            <h2 id="editModalTitle">保存データの編集</h2>
+            <button type="button" class="btn btn-reset" id="closeEditModalBtn">閉じる</button>
+        </div>
+
+        <div class="field">
+            <label for="editItemName">名前</label>
+            <input type="text" id="editItemName" placeholder="名前を入力">
+        </div>
+
+        <div class="field spaced-top-sm">
+            <label for="editItemTag">タグ / メモ（任意）</label>
+            <input type="text" id="editItemTag" placeholder="例: 対物理 / 開幕 / ストーリー用">
+        </div>
+
+        <div class="sub-block spaced-top-sm">
+            <label class="checkbox-item">
+                <input type="checkbox" id="editOverwriteInputs">
+                <span>現在の画面のステータス・設定値で中身も上書き更新する</span>
+            </label>
+            <div id="editModalHint" class="table-sub-note spaced-top-xs"></div>
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="btn btn-reset" id="cancelEditModalBtn">キャンセル</button>
+            <button type="button" class="btn btn-save" id="saveEditModalBtn">変更を保存</button>
+        </div>
+    </div>
 </div>
 
 <script src="app.js" defer></script>

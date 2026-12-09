@@ -63,10 +63,10 @@ const GROWTH_SERIES_COLORS = [
     '#fb923c'
 ];
 
-const GROWTH_MAX_COUNT = 5;
+const GROWTH_MAX_COUNT = 10;
 
 const DEFENDER_SAVE_IDS = [
-    'defBaseRedRate', 'defCritDmgRate', 'defMana', 'defCoins',
+    'defHp', 'defShield', 'defBaseRedRate', 'defCritDmgRate', 'defMana', 'defCoins',
     'defWeakPhys', 'defWeakMag', 'defResistPhys', 'defResistMag', 'defEnemyMultiHit',
     ...DEF_BUFF_IDS, ...DEF_STACK_IDS,
     'defBuffCatalyst', 'defHourglass',
@@ -84,9 +84,13 @@ const DEFENDER_SAVE_IDS = [
 ];
 
 const EXCLUDED_FROM_SAVE = new Set([
-    'recordName', 'presetName', 'presetSelect', 'defPresetSelect',
-    'defSaveName', 'battleDefenderSelect', 'battleDynamicMode',
+    'recordName', 'recordTag', 'recordSearchInput', 'recordTypeFilter', 'recordSortSelect',
+    'presetName', 'presetSelect', 'defPresetSelect',
+    'defSaveName', 'defSaveTag', 'defenderSearchInput', 'defenderSortSelect',
+    'quickBarrierInput',
+    'battleDefenderSelect', 'battleDynamicMode', 'battleActionCount',
     'growthTargetSelect',
+    'editItemName', 'editItemTag', 'editOverwriteInputs',
     ...DYNAMIC_IDS
 ]);
 
@@ -97,9 +101,16 @@ const battleCustomValues = ATTACK_DYNAMIC_IDS.reduce((acc, id) => ({ ...acc, [id
 
 let initialAttackSnapshot = null;
 let initialDefenderSnapshot = null;
+let editingTarget = null;
+let isRecordListCollapsed = false;
+let isDefenderListCollapsed = false;
 
 function formatInt(num) {
     return Math.round(num).toLocaleString();
+}
+
+function parseFormattedInt(str) {
+    return parseFloat(String(str || '0').replace(/,/g, '')) || 0;
 }
 
 function createUid() {
@@ -187,7 +198,7 @@ function capturePageDefaults(pageId) {
     if (!pageEl) return snapshot;
 
     pageEl.querySelectorAll('input, select').forEach((el) => {
-        if (!el.id) return;
+        if (!el.id || EXCLUDED_FROM_SAVE.has(el.id)) return;
         snapshot.fields[el.id] = el.type === 'checkbox' ? el.checked : el.value;
     });
 
@@ -264,6 +275,20 @@ function switchPage(pageId) {
         renderBattleAndCompare();
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function clampDefenderShieldInput(syncDom = true) {
+    const hpEl = document.getElementById('defHp');
+    const shieldEl = document.getElementById('defShield');
+    const hp = Math.max(1, parseFloat(hpEl && hpEl.value) || 5000);
+    let shield = Math.max(0, parseFloat(shieldEl && shieldEl.value) || 0);
+    if (shield > hp) {
+        shield = hp;
+        if (syncDom && shieldEl) {
+            shieldEl.value = String(hp);
+        }
+    }
+    return { hp, shield };
 }
 
 function getCheckedValuesFromMap(valuesMap, selectorClass) {
@@ -499,6 +524,8 @@ function computeAttackFromValues(valuesMap, dynamicOverrides) {
 function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const { num, int, bool } = makeValueReaders(valuesMap, dynamicOverrides);
 
+    const hp = Math.max(1, num('defHp', 5000));
+    const shield = Math.min(hp, Math.max(0, num('defShield', 0)));
     const baseRedRate = Math.min(99, Math.max(0, num('defBaseRedRate', 0)));
     const critBonusRate = Math.max(0, num('defCritDmgRate', 150));
     const mana = Math.max(0, num('defMana', 0));
@@ -587,6 +614,10 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const resistList = getCheckedValuesFromMap(valuesMap, 'def-resist-check');
 
     return {
+        hp,
+        shield,
+        barrier,
+        effectiveHp: hp + shield,
         baseRedRate,
         critBonusRate,
         inputRedMul,
@@ -648,26 +679,90 @@ function getAffinityMultiplier(attackRes, defRes) {
     return { mul, matchedWeaks, matchedResists };
 }
 
-function getFinalDamageAgainstDefender(attackRes, defRes) {
+function evaluateShieldAndHp(dmgVal, defRes) {
+    const hp = Math.max(1, defRes.hp || 5000);
+    const shield = Math.min(hp, Math.max(0, defRes.shield || 0));
+    const effectiveHp = hp + shield;
+    const totalPct = effectiveHp > 0 ? Math.round((dmgVal / effectiveHp) * 100) : 0;
+
+    if (dmgVal >= effectiveHp) {
+        return {
+            canKo: true,
+            cellClass: 'dmg-ko',
+            tagClass: 'ko-yes',
+            label: `本体撃破 (${totalPct}%)`
+        };
+    }
+
+    if (shield > 0 && dmgVal >= shield) {
+        const remHp = Math.max(0, effectiveHp - dmgVal);
+        return {
+            canKo: false,
+            cellClass: 'dmg-shield-break',
+            tagClass: 'ko-shield-break',
+            label: `盾割・残HP ${formatInt(remHp)} (${totalPct}%)`
+        };
+    }
+
+    if (shield > 0) {
+        const remShield = Math.max(0, shield - dmgVal);
+        return {
+            canKo: false,
+            cellClass: 'dmg-survive',
+            tagClass: 'ko-no',
+            label: `残盾 ${formatInt(remShield)} (${totalPct}%)`
+        };
+    }
+
+    const remHp = Math.max(0, hp - dmgVal);
+    return {
+        canKo: false,
+        cellClass: 'dmg-survive',
+        tagClass: 'ko-no',
+        label: `残HP ${formatInt(remHp)} (${totalPct}%)`
+    };
+}
+
+function getFinalDamageAgainstDefender(attackRes, defRes, actionMultiplier = 1) {
     const aff = getAffinityMultiplier(attackRes, defRes);
     const effNonCritRedMul = defRes.totalNonCritRedMul + (1 - defRes.totalNonCritRedMul) * (1 - attackRes.ignoreDefMul);
     const effCritRedMul = defRes.totalCritRedMul + (1 - defRes.totalCritRedMul) * (1 - attackRes.ignoreDefMul);
 
     const nonCritFinalSingle = attackRes.singleNonCritRaw * effNonCritRedMul * aff.mul;
     const critFinalSingle = attackRes.singleCritRaw * effCritRedMul * aff.mul;
+    const totalCrit = critFinalSingle * attackRes.hits * actionMultiplier;
+    const totalNonCrit = nonCritFinalSingle * attackRes.hits * actionMultiplier;
+
+    const critEval = evaluateShieldAndHp(totalCrit, defRes);
+    const nonCritEval = evaluateShieldAndHp(totalNonCrit, defRes);
 
     return {
         singleCrit: critFinalSingle,
         singleNonCrit: nonCritFinalSingle,
-        totalCrit: critFinalSingle * attackRes.hits,
-        totalNonCrit: nonCritFinalSingle * attackRes.hits,
+        totalCrit,
+        totalNonCrit,
+        defHp: defRes.hp,
+        defShield: defRes.shield,
+        effectiveHp: defRes.effectiveHp,
+        critEval,
+        nonCritEval,
         effNonCritRedMul,
         effCritRedMul,
         aff
     };
 }
 
+function formatKoCellHtml(dmgVal, evalInfo) {
+    return `
+        <td class="${evalInfo.cellClass}">
+            ${formatInt(dmgVal)}<br>
+            <span class="ko-status-tag ${evalInfo.tagClass}">${escapeHtml(evalInfo.label)}</span>
+        </td>
+    `;
+}
+
 function getCurrentFormValues() {
+    clampDefenderShieldInput(true);
     const map = { ...dynamicState };
     document.querySelectorAll('input, select').forEach((el) => {
         if (!el.id) return;
@@ -703,12 +798,14 @@ function calculate() {
     return {
         totalCrit: formatInt(res.totalCritRaw),
         totalNonCrit: formatInt(res.totalNonCritRaw),
+        moveType: res.moveType,
         moveTypeLabel: res.moveTypeLabel,
         hits: res.hits
     };
 }
 
 function updateDefenderUI() {
+    clampDefenderShieldInput(true);
     const vals = getCurrentFormValues();
     const defRes = computeDefenderFromValues(vals, null);
 
@@ -719,6 +816,14 @@ function updateDefenderUI() {
 
     document.getElementById('defInputRedMulDisp').innerText = defRes.inputRedMul.toFixed(2);
     document.getElementById('defOtherElementsMulDisp').innerText = otherMul.toFixed(2);
+    document.getElementById('defHpDisp').innerText = formatInt(defRes.hp);
+    document.getElementById('defShieldDisp').innerText = formatInt(defRes.shield);
+    const barrierDisp = document.getElementById('defBarrierDisp');
+    if (barrierDisp) barrierDisp.innerText = `${defRes.barrier}個`;
+    const quickBarrierInput = document.getElementById('quickBarrierInput');
+    if (quickBarrierInput && document.activeElement !== quickBarrierInput) {
+        quickBarrierInput.value = String(defRes.barrier);
+    }
 
     const weakParts = [];
     if (defRes.weakPhys) weakParts.push('物理');
@@ -747,6 +852,10 @@ function setDynamicValue(id, rawVal, syncBox = true) {
     const fstep = document.getElementById(`fstep_${id}`);
     if (fstep && syncBox) {
         fstep.value = String(next);
+    }
+    if (id === 'defBarrier') {
+        const qb = document.getElementById('quickBarrierInput');
+        if (qb && syncBox) qb.value = String(next);
     }
 }
 
@@ -791,6 +900,8 @@ function syncAllStepperDisplays() {
         const fstep = document.getElementById(`fstep_${id}`);
         if (fstep) fstep.value = String(next);
     });
+    const qb = document.getElementById('quickBarrierInput');
+    if (qb) qb.value = String(Math.max(0, parseInt(dynamicState.defBarrier, 10) || 0));
     ATTACK_DYNAMIC_IDS.forEach((id) => {
         const bstep = document.getElementById(`bstep_${id}`);
         if (bstep) {
@@ -835,15 +946,60 @@ function applyFixedInputs(data) {
     }
 }
 
+function togglePin(kind, id) {
+    const key = kind === 'record' ? STORAGE_KEYS.records : STORAGE_KEYS.defenders;
+    const list = readStorage(key);
+    const idx = list.findIndex((item) => item.id === id);
+    if (idx === -1) return;
+    list[idx].pinned = !Boolean(list[idx].pinned);
+    writeStorage(key, list);
+    if (kind === 'record') {
+        renderRecords();
+        if (document.getElementById('battlePage').classList.contains('active')) {
+            renderBattleAndCompare();
+        }
+    } else {
+        renderDefenders();
+    }
+}
+
+function toggleRecordListCollapse() {
+    isRecordListCollapsed = !isRecordListCollapsed;
+    const btn = document.getElementById('toggleRecordListBtn');
+    const listEl = document.getElementById('savedList');
+    if (btn) btn.innerText = isRecordListCollapsed ? 'リスト展開' : 'リスト収納';
+    if (listEl) listEl.classList.toggle('hidden', isRecordListCollapsed);
+}
+
+function clearRecordFilters() {
+    const searchEl = document.getElementById('recordSearchInput');
+    const filterEl = document.getElementById('recordTypeFilter');
+    const sortEl = document.getElementById('recordSortSelect');
+    if (searchEl) searchEl.value = '';
+    if (filterEl) filterEl.value = 'all';
+    if (sortEl) sortEl.value = 'pin_newest';
+    isRecordListCollapsed = false;
+    const toggleBtn = document.getElementById('toggleRecordListBtn');
+    if (toggleBtn) toggleBtn.innerText = 'リスト収納';
+    const listEl = document.getElementById('savedList');
+    if (listEl) listEl.classList.remove('hidden');
+    renderRecords();
+}
+
 function saveRecord() {
     const nameInput = document.getElementById('recordName');
+    const tagInput = document.getElementById('recordTag');
     const summary = calculate();
     const timestamp = formatTimestamp();
     const name = nameInput.value.trim() || `構成 (${timestamp})`;
+    const tag = tagInput ? tagInput.value.trim() : '';
 
     const record = {
         id: createUid(),
         name,
+        tag,
+        pinned: false,
+        moveType: summary.moveType,
         savedAt: timestamp,
         inputs: collectFixedInputs(),
         result: {
@@ -856,6 +1012,12 @@ function saveRecord() {
     records.unshift(record);
     writeStorage(STORAGE_KEYS.records, records);
     nameInput.value = '';
+    if (tagInput) tagInput.value = '';
+    isRecordListCollapsed = false;
+    const toggleBtn = document.getElementById('toggleRecordListBtn');
+    if (toggleBtn) toggleBtn.innerText = 'リスト収納';
+    const listEl = document.getElementById('savedList');
+    if (listEl) listEl.classList.remove('hidden');
     renderRecords();
 }
 
@@ -863,6 +1025,9 @@ function applyRecord(id) {
     const target = readStorage(STORAGE_KEYS.records).find((r) => r.id === id);
     if (!target) return;
     applyFixedInputs(target.inputs);
+    document.getElementById('recordName').value = target.name;
+    const tagInput = document.getElementById('recordTag');
+    if (tagInput) tagInput.value = target.tag || '';
     calculate();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -875,27 +1040,84 @@ function deleteRecord(id) {
     renderRecords();
 }
 
+function sortRecords(list, sortMode) {
+    const arr = [...list];
+    arr.sort((a, b) => {
+        const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+        if (pinDiff !== 0) return pinDiff;
+
+        if (sortMode === 'pin_name') {
+            return String(a.name || '').localeCompare(String(b.name || ''), 'ja');
+        }
+        if (sortMode === 'pin_crit') {
+            const critA = parseFormattedInt(a.result && a.result.totalCrit);
+            const critB = parseFormattedInt(b.result && b.result.totalCrit);
+            return critB - critA;
+        }
+        return 0;
+    });
+    return arr;
+}
+
 function renderRecords() {
     const listEl = document.getElementById('savedList');
+    if (!listEl) return;
+    listEl.classList.toggle('hidden', isRecordListCollapsed);
+    if (isRecordListCollapsed) return;
+
+    const searchEl = document.getElementById('recordSearchInput');
+    const filterEl = document.getElementById('recordTypeFilter');
+    const sortEl = document.getElementById('recordSortSelect');
+    const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    const typeFilter = filterEl ? filterEl.value : 'all';
+    const sortMode = sortEl ? sortEl.value : 'pin_newest';
+
     const records = readStorage(STORAGE_KEYS.records);
+    const filtered = records.filter((r) => {
+        const moveType = r.moveType || (r.inputs && r.inputs.moveType) || 'physical';
+        if (typeFilter !== 'all' && moveType !== typeFilter) return false;
+        if (!query) return true;
+        const hay = `${r.name || ''} ${r.tag || ''} ${moveType === 'magic' ? '魔法' : '物理'}`.toLowerCase();
+        return hay.includes(query);
+    });
 
     if (records.length === 0) {
         listEl.innerHTML = '<div class="empty-msg">保存された構成はありません。</div>';
         return;
     }
 
-    listEl.innerHTML = records.map((r) => `
-        <div class="saved-item">
-            <div class="saved-info">
-                <span class="saved-name">${escapeHtml(r.name)}</span>
-                <div class="saved-sub">総会心 ${escapeHtml(r.result.totalCrit)} / 総非会心 ${escapeHtml(r.result.totalNonCrit)} (${escapeHtml(r.savedAt)})</div>
+    if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="empty-msg">条件に一致する構成がありません。</div>';
+        return;
+    }
+
+    const sorted = sortRecords(filtered, sortMode);
+
+    listEl.innerHTML = sorted.map((r) => {
+        const moveType = r.moveType || (r.inputs && r.inputs.moveType) || 'physical';
+        const typeLabel = moveType === 'magic' ? '魔法' : '物理';
+        const tagHtml = r.tag ? `<span class="saved-tag-pill">${escapeHtml(r.tag)}</span>` : '';
+        const pinActiveClass = r.pinned ? 'active' : '';
+        const pinLabel = r.pinned ? '★' : '☆';
+        return `
+            <div class="saved-item ${r.pinned ? 'pinned' : ''}">
+                <div class="saved-info">
+                    <div class="saved-name-row">
+                        <span class="saved-name">${escapeHtml(r.name)}</span>
+                        <span class="badge">${escapeHtml(typeLabel)}</span>
+                        ${tagHtml}
+                    </div>
+                    <div class="saved-sub">総会心 ${escapeHtml(r.result.totalCrit)} / 総非会心 ${escapeHtml(r.result.totalNonCrit)} (${escapeHtml(r.savedAt)})</div>
+                </div>
+                <div class="saved-actions">
+                    <button type="button" class="btn btn-pin ${pinActiveClass}" data-action="pin-record" data-id="${escapeHtml(r.id)}" title="お気に入り固定">${pinLabel}</button>
+                    <button type="button" class="btn btn-load" data-action="load-record" data-id="${escapeHtml(r.id)}">呼出</button>
+                    <button type="button" class="btn btn-edit" data-action="edit-record" data-id="${escapeHtml(r.id)}">編集</button>
+                    <button type="button" class="btn btn-delete" data-action="delete-record" data-id="${escapeHtml(r.id)}">削除</button>
+                </div>
             </div>
-            <div class="saved-actions">
-                <button type="button" class="btn btn-load" data-action="load-record" data-id="${escapeHtml(r.id)}">呼出</button>
-                <button type="button" class="btn btn-delete" data-action="delete-record" data-id="${escapeHtml(r.id)}">削除</button>
-            </div>
-        </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 function collectDynamicValues() {
@@ -921,6 +1143,7 @@ function formatPresetSummary(vals) {
     if ((vals.sorcery || 0) > 0) parts.push(`S${vals.sorcery}`);
     if ((vals.glory || 0) > 0) parts.push(`G${vals.glory}`);
     if ((vals.barrier || 0) > 0) parts.push(`B${vals.barrier}`);
+    if ((vals.defBarrier || 0) > 0) parts.push(`受B${vals.defBarrier}`);
     if ((vals.channel || 0) > 0) parts.push(`CH${vals.channel}`);
     parts.push(`C:${vals.charge || 0}`);
     parts.push(`成長:${vals.growth || 0}`);
@@ -984,6 +1207,7 @@ function renderPresets(selectedId) {
 }
 
 function collectDefenderInputs() {
+    clampDefenderShieldInput(true);
     const data = { ...dynamicState };
     DEFENDER_SAVE_IDS.forEach((id) => {
         const el = document.getElementById(id);
@@ -1022,18 +1246,49 @@ function applyDefenderInputs(data) {
             el.value = data[key];
         }
     });
+    clampDefenderShieldInput(true);
     syncAllStepperDisplays();
+}
+
+function toggleDefenderListCollapse() {
+    isDefenderListCollapsed = !isDefenderListCollapsed;
+    const btn = document.getElementById('toggleDefenderListBtn');
+    const listEl = document.getElementById('defenderList');
+    if (btn) btn.innerText = isDefenderListCollapsed ? 'リスト展開' : 'リスト収納';
+    if (listEl) listEl.classList.toggle('hidden', isDefenderListCollapsed);
+}
+
+function clearDefenderFilters() {
+    const searchEl = document.getElementById('defenderSearchInput');
+    const sortEl = document.getElementById('defenderSortSelect');
+    if (searchEl) searchEl.value = '';
+    if (sortEl) sortEl.value = 'pin_newest';
+    isDefenderListCollapsed = false;
+    const toggleBtn = document.getElementById('toggleDefenderListBtn');
+    if (toggleBtn) toggleBtn.innerText = 'リスト収納';
+    const listEl = document.getElementById('defenderList');
+    if (listEl) listEl.classList.remove('hidden');
+    renderDefenders();
 }
 
 function saveDefender() {
     const nameInput = document.getElementById('defSaveName');
+    const tagInput = document.getElementById('defSaveTag');
     const name = nameInput.value.trim() || `受けモンスター (${formatTimestamp()})`;
+    const tag = tagInput ? tagInput.value.trim() : '';
     const inputs = collectDefenderInputs();
+    const hp = Math.max(1, parseFloat(inputs.defHp) || 5000);
+    const shield = Math.min(hp, Math.max(0, parseFloat(inputs.defShield) || 0));
 
     const defender = {
         id: createUid(),
         name,
+        tag,
+        pinned: false,
+        savedAt: formatTimestamp(),
         inputs,
+        hp,
+        shield,
         baseRedRate: parseFloat(inputs.defBaseRedRate) || 0,
         critDmgRate: parseFloat(inputs.defCritDmgRate) || 150
     };
@@ -1042,6 +1297,12 @@ function saveDefender() {
     list.unshift(defender);
     writeStorage(STORAGE_KEYS.defenders, list);
     nameInput.value = '';
+    if (tagInput) tagInput.value = '';
+    isDefenderListCollapsed = false;
+    const toggleBtn = document.getElementById('toggleDefenderListBtn');
+    if (toggleBtn) toggleBtn.innerText = 'リスト収納';
+    const listEl = document.getElementById('defenderList');
+    if (listEl) listEl.classList.remove('hidden');
     renderDefenders();
 }
 
@@ -1050,6 +1311,8 @@ function loadDefender(id) {
     if (!target) return;
     applyDefenderInputs(target.inputs);
     document.getElementById('defSaveName').value = target.name;
+    const tagInput = document.getElementById('defSaveTag');
+    if (tagInput) tagInput.value = target.tag || '';
     updateDefenderUI();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1060,27 +1323,167 @@ function deleteDefender(id) {
     renderDefenders();
 }
 
+function sortDefenders(list, sortMode) {
+    const arr = [...list];
+    arr.sort((a, b) => {
+        const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+        if (pinDiff !== 0) return pinDiff;
+
+        if (sortMode === 'pin_name') {
+            return String(a.name || '').localeCompare(String(b.name || ''), 'ja');
+        }
+        if (sortMode === 'pin_hp') {
+            const hpA = (Math.max(1, parseFloat(a.hp) || 5000)) + Math.max(0, parseFloat(a.shield) || 0);
+            const hpB = (Math.max(1, parseFloat(b.hp) || 5000)) + Math.max(0, parseFloat(b.shield) || 0);
+            return hpB - hpA;
+        }
+        return 0;
+    });
+    return arr;
+}
+
 function renderDefenders() {
     const listEl = document.getElementById('defenderList');
+    if (!listEl) return;
+    listEl.classList.toggle('hidden', isDefenderListCollapsed);
+    if (isDefenderListCollapsed) return;
+
+    const searchEl = document.getElementById('defenderSearchInput');
+    const sortEl = document.getElementById('defenderSortSelect');
+    const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    const sortMode = sortEl ? sortEl.value : 'pin_newest';
+
     const defenders = readStorage(STORAGE_KEYS.defenders);
+    const filtered = defenders.filter((d) => {
+        if (!query) return true;
+        const hpVal = d.hp ?? (d.inputs && d.inputs.defHp) ?? 5000;
+        const shVal = d.shield ?? (d.inputs && d.inputs.defShield) ?? 0;
+        const hay = `${d.name || ''} ${d.tag || ''} HP${hpVal} 盾${shVal}`.toLowerCase();
+        return hay.includes(query);
+    });
 
     if (defenders.length === 0) {
         listEl.innerHTML = '<div class="empty-msg">保存された受けモンスターはありません。</div>';
         return;
     }
 
-    listEl.innerHTML = defenders.map((d) => `
-        <div class="saved-item">
-            <div class="saved-info">
-                <span class="saved-name">${escapeHtml(d.name)}</span>
-                <div class="saved-sub">減少率:${d.baseRedRate}% / 会心DMG:+${d.critDmgRate}%</div>
+    if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="empty-msg">条件に一致する受けモンスターがありません。</div>';
+        return;
+    }
+
+    const sorted = sortDefenders(filtered, sortMode);
+
+    listEl.innerHTML = sorted.map((d) => {
+        const hpVal = Math.max(1, parseFloat(d.hp ?? (d.inputs && d.inputs.defHp) ?? 5000) || 5000);
+        const shVal = Math.min(hpVal, Math.max(0, parseFloat(d.shield ?? (d.inputs && d.inputs.defShield) ?? 0) || 0));
+        const tagHtml = d.tag ? `<span class="saved-tag-pill">${escapeHtml(d.tag)}</span>` : '';
+        const shieldText = shVal > 0 ? ` / 盾:${formatInt(shVal)}` : '';
+        const pinActiveClass = d.pinned ? 'active' : '';
+        const pinLabel = d.pinned ? '★' : '☆';
+        return `
+            <div class="saved-item ${d.pinned ? 'pinned' : ''}">
+                <div class="saved-info">
+                    <div class="saved-name-row">
+                        <span class="saved-name">${escapeHtml(d.name)}</span>
+                        ${tagHtml}
+                    </div>
+                    <div class="saved-sub">HP:${formatInt(hpVal)}${shieldText} / 減少率:${d.baseRedRate}% / 会心DMG:+${d.critDmgRate}%</div>
+                </div>
+                <div class="saved-actions">
+                    <button type="button" class="btn btn-pin ${pinActiveClass}" data-action="pin-defender" data-id="${escapeHtml(d.id)}" title="お気に入り固定">${pinLabel}</button>
+                    <button type="button" class="btn btn-load" data-action="load-defender" data-id="${escapeHtml(d.id)}">呼出</button>
+                    <button type="button" class="btn btn-edit" data-action="edit-defender" data-id="${escapeHtml(d.id)}">編集</button>
+                    <button type="button" class="btn btn-delete" data-action="delete-defender" data-id="${escapeHtml(d.id)}">削除</button>
+                </div>
             </div>
-            <div class="saved-actions">
-                <button type="button" class="btn btn-load" data-action="load-defender" data-id="${escapeHtml(d.id)}">呼出</button>
-                <button type="button" class="btn btn-delete" data-action="delete-defender" data-id="${escapeHtml(d.id)}">削除</button>
-            </div>
-        </div>
-    `).join('');
+        `;
+    }).join('');
+}
+
+function openEditModal(kind, id) {
+    const key = kind === 'record' ? STORAGE_KEYS.records : STORAGE_KEYS.defenders;
+    const item = readStorage(key).find((x) => x.id === id);
+    if (!item) return;
+
+    editingTarget = { kind, id };
+    document.getElementById('editModalTitle').innerText =
+        kind === 'record' ? '攻撃構成の編集' : '受けモンスターの編集';
+    document.getElementById('editItemName').value = item.name || '';
+    document.getElementById('editItemTag').value = item.tag || '';
+    document.getElementById('editOverwriteInputs').checked = false;
+    document.getElementById('editModalHint').innerText =
+        kind === 'record'
+            ? '「上書き更新」にチェックを入れると、現在「1. 攻撃・保存」に入力中のステータス・技・パッシブ・装備で中身を更新します。'
+            : '「上書き更新」にチェックを入れると、現在「2. 受け側」に入力中の体力・シールド・バリア・減少率・弱点/耐性・パッシブで中身を更新します。';
+
+    document.getElementById('editModal').classList.remove('hidden');
+}
+
+function closeEditModal() {
+    editingTarget = null;
+    document.getElementById('editModal').classList.add('hidden');
+}
+
+function saveEditModal() {
+    if (!editingTarget) return;
+    const { kind, id } = editingTarget;
+    const newName = document.getElementById('editItemName').value.trim();
+    const newTag = document.getElementById('editItemTag').value.trim();
+    const overwrite = document.getElementById('editOverwriteInputs').checked;
+
+    if (kind === 'record') {
+        const list = readStorage(STORAGE_KEYS.records);
+        const idx = list.findIndex((r) => r.id === id);
+        if (idx !== -1) {
+            const current = list[idx];
+            current.name = newName || current.name;
+            current.tag = newTag;
+            current.savedAt = formatTimestamp();
+            if (overwrite) {
+                const summary = calculate();
+                current.inputs = collectFixedInputs();
+                current.moveType = summary.moveType;
+                current.result = {
+                    totalCrit: summary.totalCrit,
+                    totalNonCrit: summary.totalNonCrit
+                };
+            }
+            list[idx] = current;
+            writeStorage(STORAGE_KEYS.records, list);
+            renderRecords();
+            if (document.getElementById('battlePage').classList.contains('active')) {
+                renderBattleAndCompare();
+            }
+        }
+    } else {
+        const list = readStorage(STORAGE_KEYS.defenders);
+        const idx = list.findIndex((d) => d.id === id);
+        if (idx !== -1) {
+            const current = list[idx];
+            current.name = newName || current.name;
+            current.tag = newTag;
+            current.savedAt = formatTimestamp();
+            if (overwrite) {
+                const inputs = collectDefenderInputs();
+                const hp = Math.max(1, parseFloat(inputs.defHp) || 5000);
+                const shield = Math.min(hp, Math.max(0, parseFloat(inputs.defShield) || 0));
+                current.inputs = inputs;
+                current.hp = hp;
+                current.shield = shield;
+                current.baseRedRate = parseFloat(inputs.defBaseRedRate) || 0;
+                current.critDmgRate = parseFloat(inputs.defCritDmgRate) || 150;
+            }
+            list[idx] = current;
+            writeStorage(STORAGE_KEYS.defenders, list);
+            renderDefenders();
+            if (document.getElementById('battlePage').classList.contains('active')) {
+                renderBattleAndCompare();
+            }
+        }
+    }
+
+    closeEditModal();
 }
 
 function onBattleModeChange() {
@@ -1162,6 +1565,11 @@ function toggleCompareId(id, checked) {
     renderGrowthAnalysis();
 }
 
+function getBattleActionCount() {
+    const el = document.getElementById('battleActionCount');
+    return Math.max(1, parseInt(el && el.value, 10) || 1);
+}
+
 function getActiveDefenderRes(dynamicMode, opponentMulti) {
     const defenders = readStorage(STORAGE_KEYS.defenders);
     const defId = document.getElementById('battleDefenderSelect').value;
@@ -1174,6 +1582,10 @@ function getActiveDefenderRes(dynamicMode, opponentMulti) {
             defBarrier: 0, defChannel: 0, defMight: 0, defSorcery: 0,
             defGlory: 0, defSidekick: 0, defRegen: 0, defAgility: 0,
             defSpellShield: 0, defCharge: 0, defGrowth: 0
+        };
+    } else if (!savedDef) {
+        defOverrides = {
+            defBarrier: Math.max(0, parseInt(dynamicState.defBarrier, 10) || 0)
         };
     }
 
@@ -1198,21 +1610,35 @@ function renderBattleAndCompare() {
     const defSelect = document.getElementById('battleDefenderSelect');
     const prevDefId = defSelect.value;
 
-    defSelect.innerHTML = '<option value="">現在の受け側入力値を使用</option>' + defenders.map((d) =>
-        `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)} (減少${d.baseRedRate}%)</option>`
-    ).join('');
+    defSelect.innerHTML = '<option value="">現在の受け側入力値を使用</option>' + defenders.map((d) => {
+        const hpVal = Math.max(1, parseFloat(d.hp ?? (d.inputs && d.inputs.defHp) ?? 5000) || 5000);
+        const shVal = Math.min(hpVal, Math.max(0, parseFloat(d.shield ?? (d.inputs && d.inputs.defShield) ?? 0) || 0));
+        const shLabel = shVal > 0 ? `+盾${formatInt(shVal)}` : '';
+        return `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)} (HP:${formatInt(hpVal)}${shLabel} / 減少${d.baseRedRate}%)</option>`;
+    }).join('');
 
     if (prevDefId && defenders.some((d) => d.id === prevDefId)) {
         defSelect.value = prevDefId;
     }
 
     const dynamicMode = document.getElementById('battleDynamicMode').value;
+    const actionCount = getBattleActionCount();
     const panel = document.getElementById('battleCustomPanel');
     if (panel) {
         panel.classList.toggle('hidden', dynamicMode !== 'custom');
     }
     if (dynamicMode === 'custom') {
         buildBattleStepperGrids();
+    }
+
+    const sampleDefInfo = getActiveDefenderRes(dynamicMode, null);
+    const hpSummaryEl = document.getElementById('battleTargetHpSummary');
+    if (hpSummaryEl) {
+        const shStr = sampleDefInfo.res.shield > 0
+            ? ` + シールド ${formatInt(sampleDefInfo.res.shield)}（計 ${formatInt(sampleDefInfo.res.effectiveHp)}）`
+            : '';
+        const barStr = sampleDefInfo.res.barrier > 0 ? ` / バリア ${sampleDefInfo.res.barrier}個` : '';
+        hpSummaryEl.innerText = `受けHP: ${formatInt(sampleDefInfo.res.hp)}${shStr}${barStr}`;
     }
 
     const atkOverrides = getAttackDynamicOverrides(dynamicMode);
@@ -1225,41 +1651,48 @@ function renderBattleAndCompare() {
         const rowsHtml = records.map((r) => {
             const atkRes = computeAttackFromValues(r.inputs, atkOverrides);
             const defInfo = getActiveDefenderRes(dynamicMode, atkRes.isMultiAttack);
-            const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res);
+            const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res, actionCount);
 
             const elemsText = (atkRes.atkElements || []).map((k) => ELEM_LABELS[k] || k).join('/');
             const affNotes = [];
             if (finalDmg.aff.matchedWeaks.length > 0) affNotes.push(`弱点(${finalDmg.aff.matchedWeaks.join(',')})×1.5`);
             if (finalDmg.aff.matchedResists.length > 0) affNotes.push(`耐性(${finalDmg.aff.matchedResists.join(',')})×0.5`);
 
-            const redInfo = `被ダメ倍率:${finalDmg.effNonCritRedMul.toFixed(2)}/会心${finalDmg.effCritRedMul.toFixed(2)}`;
+            const redInfo = `被ダメ:${finalDmg.effNonCritRedMul.toFixed(2)}(会心${finalDmg.effCritRedMul.toFixed(2)})`;
             const noteSuffix = affNotes.length > 0 ? ` / ${affNotes.join(' ')}` : '';
+            const tagBadge = r.tag ? `<span class="saved-tag-pill">${escapeHtml(r.tag)}</span>` : '';
 
             return `
                 <tr>
                     <td>
-                        ${escapeHtml(r.name)}<span class="badge">${escapeHtml(atkRes.moveTypeLabel)}/${escapeHtml(elemsText || '無')}</span>
+                        ${escapeHtml(r.name)}<span class="badge">${escapeHtml(atkRes.moveTypeLabel)}/${escapeHtml(elemsText || '無')}</span>${tagBadge}
                         <div class="table-sub-note">${escapeHtml(redInfo + noteSuffix)}</div>
                     </td>
                     <td>${formatInt(finalDmg.singleCrit)}</td>
-                    <td>${formatInt(finalDmg.totalCrit)}</td>
+                    ${formatKoCellHtml(finalDmg.totalCrit, finalDmg.critEval)}
                     <td>${formatInt(finalDmg.singleNonCrit)}</td>
-                    <td>${formatInt(finalDmg.totalNonCrit)}</td>
+                    ${formatKoCellHtml(finalDmg.totalNonCrit, finalDmg.nonCritEval)}
                 </tr>
             `;
         }).join('');
 
-        const defCaption = getActiveDefenderRes(dynamicMode, null).label;
+        const shHead = sampleDefInfo.res.shield > 0
+            ? ` + シールド ${formatInt(sampleDefInfo.res.shield)}（計 ${formatInt(sampleDefInfo.res.effectiveHp)}）`
+            : '';
+        const actionNote = actionCount > 1 ? ` / ${actionCount}行動累計` : '';
+        const totalColLabel = actionCount > 1 ? `総会心(${actionCount}回)` : '総会心 / 判定';
+        const nonCritColLabel = actionCount > 1 ? `総非会心(${actionCount}回)` : '総非会心 / 判定';
+
         battleArea.innerHTML = `
-            <div class="saved-sub">受け対象: <strong>${escapeHtml(defCaption)}</strong></div>
+            <div class="saved-sub">受け対象: <strong>${escapeHtml(sampleDefInfo.label)}</strong>（HP ${formatInt(sampleDefInfo.res.hp)}${shHead}${actionNote}）</div>
             <table class="compare-table">
                 <thead>
                     <tr>
                         <th>攻撃構成</th>
                         <th>単発会心</th>
-                        <th>総会心</th>
+                        <th>${totalColLabel}</th>
                         <th>単発非会心</th>
-                        <th>総非会心</th>
+                        <th>${nonCritColLabel}</th>
                     </tr>
                 </thead>
                 <tbody>${rowsHtml}</tbody>
@@ -1296,6 +1729,7 @@ function renderCompareTable() {
     const areaEl = document.getElementById('compareTableArea');
     const records = readStorage(STORAGE_KEYS.records);
     const dynamicMode = document.getElementById('battleDynamicMode').value;
+    const actionCount = getBattleActionCount();
     const atkOverrides = getAttackDynamicOverrides(dynamicMode);
 
     const targetRecords = selectedCompareIds.size > 0
@@ -1310,12 +1744,16 @@ function renderCompareTable() {
     const items = targetRecords.map((r) => {
         const atkRes = computeAttackFromValues(r.inputs, atkOverrides);
         const defInfo = getActiveDefenderRes(dynamicMode, atkRes.isMultiAttack);
-        const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res);
+        const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res, actionCount);
         return { name: r.name, atkRes, finalDmg };
     });
 
     const maxTotalCrit = Math.max(...items.map((i) => i.finalDmg.totalCrit));
     const maxTotalNonCrit = Math.max(...items.map((i) => i.finalDmg.totalNonCrit));
+    const baseSample = items[0].finalDmg;
+    const defSummaryText = baseSample.defShield > 0
+        ? `HP ${formatInt(baseSample.defHp)} + 盾 ${formatInt(baseSample.defShield)}（計 ${formatInt(baseSample.effectiveHp)}）`
+        : `HP ${formatInt(baseSample.defHp)}`;
 
     const headers = items.map((i) => `<th>${escapeHtml(i.name)}</th>`).join('');
     const rowType = items.map((i) => {
@@ -1328,15 +1766,30 @@ function renderCompareTable() {
     const rowSingleCrit = items.map((i) => `<td>${formatInt(i.finalDmg.singleCrit)}</td>`).join('');
     const rowTotalCrit = items.map((i) => {
         const diff = maxTotalCrit > 0 ? Math.round((i.finalDmg.totalCrit / maxTotalCrit) * 100) : 100;
-        return `<td><strong>${formatInt(i.finalDmg.totalCrit)}</strong><br><span class="table-ratio-note">(${diff}%)</span></td>`;
+        const ev = i.finalDmg.critEval;
+        return `
+            <td class="${ev.cellClass}">
+                <strong>${formatInt(i.finalDmg.totalCrit)}</strong><br>
+                <span class="ko-status-tag ${ev.tagClass}">${escapeHtml(ev.label)}</span>
+                <span class="table-ratio-note"> (最大比${diff}%)</span>
+            </td>
+        `;
     }).join('');
     const rowSingleNonCrit = items.map((i) => `<td>${formatInt(i.finalDmg.singleNonCrit)}</td>`).join('');
     const rowTotalNonCrit = items.map((i) => {
         const diff = maxTotalNonCrit > 0 ? Math.round((i.finalDmg.totalNonCrit / maxTotalNonCrit) * 100) : 100;
-        return `<td><strong>${formatInt(i.finalDmg.totalNonCrit)}</strong><br><span class="table-ratio-note">(${diff}%)</span></td>`;
+        const ev = i.finalDmg.nonCritEval;
+        return `
+            <td class="${ev.cellClass}">
+                <strong>${formatInt(i.finalDmg.totalNonCrit)}</strong><br>
+                <span class="ko-status-tag ${ev.tagClass}">${escapeHtml(ev.label)}</span>
+                <span class="table-ratio-note"> (最大比${diff}%)</span>
+            </td>
+        `;
     }).join('');
 
     areaEl.innerHTML = `
+        <div class="saved-sub">比較基準: <strong>${defSummaryText}</strong>${actionCount > 1 ? ` / ${actionCount}行動累計` : ''}</div>
         <table class="compare-table">
             <thead>
                 <tr>
@@ -1350,9 +1803,9 @@ function renderCompareTable() {
                 <tr><td>軽減適用倍率</td>${rowRedMul}</tr>
                 <tr><td>弱点・耐性倍率</td>${rowAffMul}</tr>
                 <tr><td>単発会心ダメ</td>${rowSingleCrit}</tr>
-                <tr><td>総会心ダメ (対最大比)</td>${rowTotalCrit}</tr>
+                <tr><td>総会心ダメ (判定/最大比)</td>${rowTotalCrit}</tr>
                 <tr><td>単発非会心ダメ</td>${rowSingleNonCrit}</tr>
-                <tr><td>総非会心ダメ (対最大比)</td>${rowTotalNonCrit}</tr>
+                <tr><td>総非会心ダメ (判定/最大比)</td>${rowTotalNonCrit}</tr>
             </tbody>
         </table>
     `;
@@ -1362,7 +1815,7 @@ function inferDefaultDamageKind(inputsMap, dynamicMode) {
     const overrides = getAttackDynamicOverrides(dynamicMode);
     const atkRes = computeAttackFromValues(inputsMap, overrides);
     const defInfo = getActiveDefenderRes(dynamicMode, atkRes.isMultiAttack);
-    const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res);
+    const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res, 1);
 
     const hasNonCritSpecial = Boolean(
         inputsMap && (
@@ -1411,7 +1864,7 @@ function buildGrowthSeriesForSource(name, inputsMap, baseOverrides, targetField,
         };
         const atkRes = computeAttackFromValues(inputsMap, overrides);
         const defInfo = getActiveDefenderRes(dynamicMode, atkRes.isMultiAttack);
-        const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res);
+        const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res, 1);
         return damageKind === 'nonCrit' ? finalDmg.totalNonCrit : finalDmg.totalCrit;
     });
 
@@ -1457,8 +1910,8 @@ function drawGrowthChart(seriesList, targetLabel) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 
-    const padLeft = 68;
-    const padRight = 18;
+    const padLeft = 64;
+    const padRight = 16;
     const padTop = 28;
     const padBottom = 34;
     const plotW = Math.max(40, cssWidth - padLeft - padRight);
@@ -1479,7 +1932,6 @@ function drawGrowthChart(seriesList, targetLabel) {
     const xForCount = (count) => padLeft + (count / GROWTH_MAX_COUNT) * plotW;
     const yForVal = (val) => padTop + ((maxVal - val) / (maxVal - minVal)) * plotH;
 
-    // 背景グリッドと目盛り（ダメージ実数値）
     ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -1501,7 +1953,6 @@ function drawGrowthChart(seriesList, targetLabel) {
         ctx.fillText(formatInt(val), padLeft - 6, y);
     }
 
-    // X軸ラベル（0〜5個）
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (let c = 0; c <= GROWTH_MAX_COUNT; c++) {
@@ -1510,13 +1961,11 @@ function drawGrowthChart(seriesList, targetLabel) {
         ctx.fillText(`${c}個`, x, padTop + plotH + 8);
     }
 
-    // タイトル表示
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#93c5fd';
-    ctx.fillText(`${targetLabel}追加ごとのダメージ推移（実数値 + 0個比伸び率）`, padLeft, 6);
+    ctx.fillText(`${targetLabel} (0〜10個) 追加ごとのダメージ推移`, padLeft, 6);
 
-    // 各シリーズの折れ線・マーカー・ダメージ実数値＋伸び率ラベル
     seriesList.forEach((s, idx) => {
         const color = GROWTH_SERIES_COLORS[idx % GROWTH_SERIES_COLORS.length];
         ctx.strokeStyle = color;
@@ -1532,7 +1981,7 @@ function drawGrowthChart(seriesList, targetLabel) {
         });
         ctx.stroke();
 
-        ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.font = '9px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.textAlign = 'center';
 
         s.points.forEach((p) => {
@@ -1540,7 +1989,7 @@ function drawGrowthChart(seriesList, targetLabel) {
             const y = yForVal(p.dmg);
 
             ctx.beginPath();
-            ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+            ctx.arc(x, y, 3.2, 0, Math.PI * 2);
             ctx.fill();
 
             const dir = idx % 2 === 0 ? -1 : 1;
@@ -1548,7 +1997,7 @@ function drawGrowthChart(seriesList, targetLabel) {
             const rateLabel = p.count === 0 ? '基準' : formatPctSign(p.baselinePct);
             const labelText = `${dmgLabel}(${rateLabel})`;
 
-            const rawY = y + dir * 13;
+            const rawY = y + dir * 12;
             const labelY = Math.min(padTop + plotH - 6, Math.max(padTop + 10, rawY));
             ctx.fillStyle = '#f8fafc';
             ctx.fillText(labelText, x, labelY);
@@ -1676,18 +2125,62 @@ function bindEvents() {
         tab.addEventListener('click', () => switchPage(tab.getAttribute('data-page')));
     });
 
+    document.getElementById('toggleRecordListBtn').addEventListener('click', toggleRecordListCollapse);
     document.getElementById('resetAttackBtn').addEventListener('click', resetAttackInputs);
     document.getElementById('saveRecordBtn').addEventListener('click', saveRecord);
+    document.getElementById('recordSearchInput').addEventListener('input', renderRecords);
+    document.getElementById('recordTypeFilter').addEventListener('change', renderRecords);
+    document.getElementById('recordSortSelect').addEventListener('change', renderRecords);
+    document.getElementById('clearRecordFilterBtn').addEventListener('click', clearRecordFilters);
+
     document.getElementById('savePresetBtn').addEventListener('click', savePreset);
     document.getElementById('applyPresetCalcBtn').addEventListener('click', () => applySelectedPreset('calc'));
     document.getElementById('deletePresetBtn').addEventListener('click', deleteSelectedPreset);
 
+    document.getElementById('toggleDefenderListBtn').addEventListener('click', toggleDefenderListCollapse);
     document.getElementById('resetDefenderBtn').addEventListener('click', resetDefenderInputs);
     document.getElementById('saveDefenderBtn').addEventListener('click', saveDefender);
+    document.getElementById('defenderSearchInput').addEventListener('input', renderDefenders);
+    document.getElementById('defenderSortSelect').addEventListener('change', renderDefenders);
+    document.getElementById('clearDefenderFilterBtn').addEventListener('click', clearDefenderFilters);
     document.getElementById('applyPresetDefBtn').addEventListener('click', () => applySelectedPreset('def'));
+
+    document.getElementById('quickBarrierMinusBtn').addEventListener('click', () => {
+        stepFormField('defBarrier', -1);
+        if (document.getElementById('battlePage').classList.contains('active')) {
+            renderBattleAndCompare();
+        }
+    });
+    document.getElementById('quickBarrierPlusBtn').addEventListener('click', () => {
+        stepFormField('defBarrier', 1);
+        if (document.getElementById('battlePage').classList.contains('active')) {
+            renderBattleAndCompare();
+        }
+    });
+    document.getElementById('quickBarrierInput').addEventListener('input', (e) => {
+        setFormField('defBarrier', e.target.value);
+        if (document.getElementById('battlePage').classList.contains('active')) {
+            renderBattleAndCompare();
+        }
+    });
+    document.getElementById('quickBarrierInput').addEventListener('change', (e) => {
+        setDynamicValue('defBarrier', e.target.value, true);
+        calculate();
+        if (document.getElementById('battlePage').classList.contains('active')) {
+            renderBattleAndCompare();
+        }
+    });
+
+    document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+    document.getElementById('cancelEditModalBtn').addEventListener('click', closeEditModal);
+    document.getElementById('saveEditModalBtn').addEventListener('click', saveEditModal);
+    document.getElementById('editModal').addEventListener('click', (e) => {
+        if (e.target.id === 'editModal') closeEditModal();
+    });
 
     document.getElementById('battleDefenderSelect').addEventListener('change', renderBattleAndCompare);
     document.getElementById('battleDynamicMode').addEventListener('change', onBattleModeChange);
+    document.getElementById('battleActionCount').addEventListener('change', renderBattleAndCompare);
     document.getElementById('syncBattleCustomBtn').addEventListener('click', syncBattleCustomFromCurrent);
     document.getElementById('clearBattleCustomBtn').addEventListener('click', clearBattleCustomValues);
 
@@ -1731,9 +2224,13 @@ function bindEvents() {
         if (actionBtn) {
             const action = actionBtn.getAttribute('data-action');
             const id = actionBtn.getAttribute('data-id');
-            if (action === 'load-record') applyRecord(id);
+            if (action === 'pin-record') togglePin('record', id);
+            else if (action === 'load-record') applyRecord(id);
+            else if (action === 'edit-record') openEditModal('record', id);
             else if (action === 'delete-record') deleteRecord(id);
+            else if (action === 'pin-defender') togglePin('defender', id);
             else if (action === 'load-defender') loadDefender(id);
+            else if (action === 'edit-defender') openEditModal('defender', id);
             else if (action === 'delete-defender') deleteDefender(id);
         }
     });
@@ -1751,7 +2248,13 @@ function bindEvents() {
         if (
             el.id === 'battleDefenderSelect' ||
             el.id === 'battleDynamicMode' ||
+            el.id === 'battleActionCount' ||
             el.id === 'growthTargetSelect' ||
+            el.id === 'recordSearchInput' ||
+            el.id === 'defenderSearchInput' ||
+            el.id === 'quickBarrierInput' ||
+            el.id === 'editItemName' ||
+            el.id === 'editItemTag' ||
             el.matches('select.growth-kind-select[data-growth-kind-key]')
         ) return;
         calculate();
@@ -1779,7 +2282,13 @@ function bindEvents() {
         if (
             el.id === 'battleDefenderSelect' ||
             el.id === 'battleDynamicMode' ||
-            el.id === 'growthTargetSelect'
+            el.id === 'battleActionCount' ||
+            el.id === 'growthTargetSelect' ||
+            el.id === 'recordTypeFilter' ||
+            el.id === 'recordSortSelect' ||
+            el.id === 'defenderSortSelect' ||
+            el.id === 'quickBarrierInput' ||
+            el.id === 'editOverwriteInputs'
         ) return;
         calculate();
     });

@@ -13,6 +13,13 @@
     --color-passive: rgba(168, 85, 247, 0.08);
     --color-synergy: rgba(236, 72, 153, 0.08);
     --color-extra-passive: rgba(34, 197, 94, 0.08);
+
+    --ko-yes-text: #4ade80;
+    --ko-yes-bg: rgba(34, 197, 94, 0.16);
+    --ko-shield-text: #fde047;
+    --ko-shield-bg: rgba(234, 179, 8, 0.14);
+    --ko-no-text: #fda4af;
+    --ko-no-bg: rgba(244, 63, 94, 0.08);
 }
 
 * {
@@ -48,7 +55,7 @@ button,
 }
 
 .hidden {
-    display: none;
+    display: none !important;
 }
 
 .container {
@@ -284,6 +291,24 @@ header h1 {
     gap: 4px;
 }
 
+.quick-barrier-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background-color: rgba(56, 189, 248, 0.09);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.quick-barrier-title {
+    font-size: 0.78rem;
+    font-weight: bold;
+    color: #bae6fd;
+    line-height: 1.3;
+}
+
 .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -462,7 +487,7 @@ header h1 {
 
 .compact-row input[type="text"],
 .compact-row select {
-    flex: 1 1 180px;
+    flex: 1 1 160px;
     min-width: 0;
     padding: 7px 8px;
     background-color: var(--bg-color);
@@ -474,17 +499,61 @@ header h1 {
     min-height: 36px;
 }
 
+.compact-row .tag-input {
+    flex: 0.8 1 120px;
+}
+
+.list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.search-input,
+.filter-select {
+    padding: 6px 8px;
+    background-color: var(--bg-color);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: #fff;
+    font-size: 0.78rem;
+    outline: none;
+    min-height: 32px;
+}
+
+.search-input {
+    flex: 1 1 150px;
+    min-width: 0;
+}
+
+.filter-select {
+    flex: 0 0 auto;
+}
+
 .btn {
-    padding: 7px 11px;
+    padding: 7px 10px;
     border-radius: 5px;
     border: 1px solid var(--border);
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: bold;
     cursor: pointer;
     color: #fff;
     background-color: #334155;
     white-space: nowrap;
     min-height: 34px;
+}
+
+.btn-pin {
+    background-color: #1e293b;
+    border-color: #64748b;
+    color: #cbd5e1;
+}
+
+.btn-pin.active {
+    background-color: rgba(250, 204, 21, 0.16);
+    border-color: #facc15;
+    color: #fde047;
 }
 
 .btn-save {
@@ -495,6 +564,15 @@ header h1 {
 .btn-load {
     background-color: #0284c7;
     border-color: var(--accent);
+}
+
+.btn-edit {
+    background-color: #374151;
+    border-color: #9ca3af;
+}
+
+.btn-edit:hover {
+    background-color: #4b5563;
 }
 
 .btn-delete {
@@ -527,17 +605,25 @@ header h1 {
     flex-direction: column;
     gap: 6px;
     margin-top: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding-right: 2px;
 }
 
 .saved-item {
     background-color: var(--bg-color);
     border: 1px solid var(--border);
     border-radius: 6px;
-    padding: 8px 10px;
+    padding: 7px 9px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+}
+
+.saved-item.pinned {
+    border-color: rgba(250, 204, 21, 0.45);
+    background-color: rgba(250, 204, 21, 0.04);
 }
 
 .saved-info {
@@ -545,20 +631,41 @@ header h1 {
     flex: 1;
 }
 
+.saved-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
 .saved-name {
     font-weight: bold;
     color: var(--accent);
-    font-size: 0.85rem;
-    display: block;
+    font-size: 0.84rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+.saved-tag-pill {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    background-color: rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
 .saved-sub {
-    font-size: 0.7rem;
+    font-size: 0.69rem;
     color: var(--text-sub);
     margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .saved-actions {
@@ -567,11 +674,52 @@ header h1 {
     flex-shrink: 0;
 }
 
+.saved-actions .btn {
+    padding: 5px 7px;
+    min-height: 30px;
+    font-size: 0.72rem;
+}
+
 .empty-msg {
     font-size: 0.78rem;
     color: var(--text-sub);
     padding: 8px 0;
     text-align: center;
+}
+
+.ko-legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 8px;
+    font-size: 0.72rem;
+}
+
+.ko-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: bold;
+}
+
+.ko-pill.ko-yes {
+    color: var(--ko-yes-text);
+    background-color: var(--ko-yes-bg);
+    border: 1px solid rgba(74, 222, 128, 0.4);
+}
+
+.ko-pill.ko-shield {
+    color: var(--ko-shield-text);
+    background-color: var(--ko-shield-bg);
+    border: 1px solid rgba(253, 224, 71, 0.35);
+}
+
+.ko-pill.ko-no {
+    color: var(--ko-no-text);
+    background-color: var(--ko-no-bg);
+    border: 1px solid rgba(253, 164, 175, 0.3);
 }
 
 .table-wrap {
@@ -616,6 +764,46 @@ table.compare-table th {
 table.compare-table th:first-child {
     background-color: #172554;
     z-index: 3;
+}
+
+td.dmg-ko {
+    color: var(--ko-yes-text);
+    background-color: var(--ko-yes-bg);
+    font-weight: bold;
+}
+
+td.dmg-shield-break {
+    color: var(--ko-shield-text);
+    background-color: var(--ko-shield-bg);
+}
+
+td.dmg-survive {
+    color: var(--ko-no-text);
+    background-color: var(--ko-no-bg);
+}
+
+.ko-status-tag {
+    display: inline-block;
+    margin-top: 2px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: bold;
+}
+
+.ko-status-tag.ko-yes {
+    color: var(--ko-yes-text);
+    background-color: rgba(34, 197, 94, 0.22);
+}
+
+.ko-status-tag.ko-shield-break {
+    color: var(--ko-shield-text);
+    background-color: rgba(234, 179, 8, 0.22);
+}
+
+.ko-status-tag.ko-no {
+    color: var(--ko-no-text);
+    background-color: rgba(244, 63, 94, 0.16);
 }
 
 .table-sub-note {
@@ -818,4 +1006,32 @@ table.compare-table th:first-child {
     width: 100%;
     height: 260px;
     display: block;
+}
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(2, 6, 23, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 100;
+}
+
+.modal-card {
+    width: 100%;
+    max-width: 440px;
+    background-color: var(--card-bg);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 14px;
 }
