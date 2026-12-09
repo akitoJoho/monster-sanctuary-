@@ -54,6 +54,17 @@ const STEPPER_LABELS = {
     defGrowth: '成長'
 };
 
+const GROWTH_SERIES_COLORS = [
+    '#38bdf8',
+    '#4ade80',
+    '#f472b6',
+    '#fde047',
+    '#d8b4fe',
+    '#fb923c'
+];
+
+const GROWTH_MAX_COUNT = 5;
+
 const DEFENDER_SAVE_IDS = [
     'defBaseRedRate', 'defCritDmgRate', 'defMana', 'defCoins',
     'defWeakPhys', 'defWeakMag', 'defResistPhys', 'defResistMag', 'defEnemyMultiHit',
@@ -75,10 +86,12 @@ const DEFENDER_SAVE_IDS = [
 const EXCLUDED_FROM_SAVE = new Set([
     'recordName', 'presetName', 'presetSelect', 'defPresetSelect',
     'defSaveName', 'battleDefenderSelect', 'battleDynamicMode',
+    'growthTargetSelect',
     ...DYNAMIC_IDS
 ]);
 
 const selectedCompareIds = new Set();
+const growthKindByKey = {};
 const dynamicState = DYNAMIC_IDS.reduce((acc, id) => ({ ...acc, [id]: 0 }), {});
 const battleCustomValues = ATTACK_DYNAMIC_IDS.reduce((acc, id) => ({ ...acc, [id]: 0 }), {});
 
@@ -858,6 +871,7 @@ function deleteRecord(id) {
     const next = readStorage(STORAGE_KEYS.records).filter((r) => r.id !== id);
     writeStorage(STORAGE_KEYS.records, next);
     selectedCompareIds.delete(id);
+    delete growthKindByKey[id];
     renderRecords();
 }
 
@@ -1145,6 +1159,7 @@ function toggleCompareId(id, checked) {
         selectedCompareIds.delete(id);
     }
     renderCompareTable();
+    renderGrowthAnalysis();
 }
 
 function getActiveDefenderRes(dynamicMode, opponentMulti) {
@@ -1254,6 +1269,7 @@ function renderBattleAndCompare() {
 
     renderCompareCheckboxes();
     renderCompareTable();
+    renderGrowthAnalysis();
 }
 
 function renderCompareCheckboxes() {
@@ -1342,6 +1358,319 @@ function renderCompareTable() {
     `;
 }
 
+function inferDefaultDamageKind(inputsMap, dynamicMode) {
+    const overrides = getAttackDynamicOverrides(dynamicMode);
+    const atkRes = computeAttackFromValues(inputsMap, overrides);
+    const defInfo = getActiveDefenderRes(dynamicMode, atkRes.isMultiAttack);
+    const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res);
+
+    const hasNonCritSpecial = Boolean(
+        inputsMap && (
+            inputsMap.immovable ||
+            inputsMap.sureStrike ||
+            inputsMap.powerBoost ||
+            inputsMap.immutableGlory ||
+            inputsMap.summondSword ||
+            inputsMap.heavyMace ||
+            inputsMap.swallow
+        )
+    );
+
+    if (hasNonCritSpecial && finalDmg.totalNonCrit >= finalDmg.totalCrit * 0.9) {
+        return 'nonCrit';
+    }
+    return finalDmg.totalCrit >= finalDmg.totalNonCrit ? 'crit' : 'nonCrit';
+}
+
+function getEffectiveDamageKind(key, inputsMap, dynamicMode) {
+    if (key in growthKindByKey && (growthKindByKey[key] === 'crit' || growthKindByKey[key] === 'nonCrit')) {
+        return growthKindByKey[key];
+    }
+    return inferDefaultDamageKind(inputsMap, dynamicMode);
+}
+
+function setCharacterGrowthKind(key, kind) {
+    if (kind !== 'crit' && kind !== 'nonCrit') return;
+    growthKindByKey[key] = kind;
+    renderGrowthAnalysis();
+}
+
+function resetCharacterGrowthKinds() {
+    Object.keys(growthKindByKey).forEach((k) => {
+        delete growthKindByKey[k];
+    });
+    renderGrowthAnalysis();
+}
+
+function buildGrowthSeriesForSource(name, inputsMap, baseOverrides, targetField, damageKind, dynamicMode) {
+    const counts = Array.from({ length: GROWTH_MAX_COUNT + 1 }, (_, idx) => idx);
+    const damages = counts.map((count) => {
+        const overrides = {
+            ...(baseOverrides || {}),
+            [targetField]: count
+        };
+        const atkRes = computeAttackFromValues(inputsMap, overrides);
+        const defInfo = getActiveDefenderRes(dynamicMode, atkRes.isMultiAttack);
+        const finalDmg = getFinalDamageAgainstDefender(atkRes, defInfo.res);
+        return damageKind === 'nonCrit' ? finalDmg.totalNonCrit : finalDmg.totalCrit;
+    });
+
+    const baseDmg = damages[0];
+    return counts.map((count, idx) => {
+        const dmg = damages[idx];
+        const prevDmg = idx > 0 ? damages[idx - 1] : dmg;
+
+        const baselineMul = baseDmg > 0 ? dmg / baseDmg : 1;
+        const baselinePct = baseDmg > 0 ? ((dmg - baseDmg) / baseDmg) * 100 : 0;
+        const stepPct = idx === 0
+            ? 0
+            : (prevDmg > 0 ? ((dmg - prevDmg) / prevDmg) * 100 : 0);
+
+        return {
+            name,
+            damageKind,
+            count,
+            dmg,
+            baselineMul,
+            baselinePct,
+            stepPct
+        };
+    });
+}
+
+function formatPctSign(val) {
+    const sign = val > 0 ? '+' : '';
+    return `${sign}${val.toFixed(1)}%`;
+}
+
+function drawGrowthChart(seriesList, targetLabel) {
+    const canvas = document.getElementById('growthChartCanvas');
+    if (!canvas) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const cssWidth = canvas.clientWidth || 600;
+    const cssHeight = canvas.clientHeight || 260;
+    canvas.width = Math.round(cssWidth * dpr);
+    canvas.height = Math.round(cssHeight * dpr);
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+    const padLeft = 68;
+    const padRight = 18;
+    const padTop = 28;
+    const padBottom = 34;
+    const plotW = Math.max(40, cssWidth - padLeft - padRight);
+    const plotH = Math.max(40, cssHeight - padTop - padBottom);
+
+    const allDmgs = seriesList.flatMap((s) => s.points.map((p) => p.dmg));
+    let minVal = allDmgs.length > 0 ? Math.min(...allDmgs, 0) : 0;
+    let maxVal = allDmgs.length > 0 ? Math.max(...allDmgs, 100) : 100;
+
+    if (Math.abs(maxVal - minVal) < 1e-6) {
+        maxVal = minVal + 100;
+    } else {
+        const margin = (maxVal - minVal) * 0.16;
+        minVal = Math.max(0, minVal - margin * 0.4);
+        maxVal += margin;
+    }
+
+    const xForCount = (count) => padLeft + (count / GROWTH_MAX_COUNT) * plotW;
+    const yForVal = (val) => padTop + ((maxVal - val) / (maxVal - minVal)) * plotH;
+
+    // 背景グリッドと目盛り（ダメージ実数値）
+    ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+        const ratio = i / ticks;
+        const val = maxVal - ratio * (maxVal - minVal);
+        const y = padTop + ratio * plotH;
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(formatInt(val), padLeft - 6, y);
+    }
+
+    // X軸ラベル（0〜5個）
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let c = 0; c <= GROWTH_MAX_COUNT; c++) {
+        const x = xForCount(c);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(`${c}個`, x, padTop + plotH + 8);
+    }
+
+    // タイトル表示
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillText(`${targetLabel}追加ごとのダメージ推移（実数値 + 0個比伸び率）`, padLeft, 6);
+
+    // 各シリーズの折れ線・マーカー・ダメージ実数値＋伸び率ラベル
+    seriesList.forEach((s, idx) => {
+        const color = GROWTH_SERIES_COLORS[idx % GROWTH_SERIES_COLORS.length];
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2.2;
+
+        ctx.beginPath();
+        s.points.forEach((p, pIdx) => {
+            const x = xForCount(p.count);
+            const y = yForVal(p.dmg);
+            if (pIdx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+
+        s.points.forEach((p) => {
+            const x = xForCount(p.count);
+            const y = yForVal(p.dmg);
+
+            ctx.beginPath();
+            ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            const dir = idx % 2 === 0 ? -1 : 1;
+            const dmgLabel = formatInt(p.dmg);
+            const rateLabel = p.count === 0 ? '基準' : formatPctSign(p.baselinePct);
+            const labelText = `${dmgLabel}(${rateLabel})`;
+
+            const rawY = y + dir * 13;
+            const labelY = Math.min(padTop + plotH - 6, Math.max(padTop + 10, rawY));
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(labelText, x, labelY);
+            ctx.fillStyle = color;
+        });
+    });
+}
+
+function renderGrowthTable(seriesList, targetLabel) {
+    const tableArea = document.getElementById('growthTableArea');
+    if (!tableArea) return;
+
+    if (seriesList.length === 0) {
+        tableArea.innerHTML = '<div class="empty-msg">表示するデータがありません。</div>';
+        return;
+    }
+
+    const rowsHtml = Array.from({ length: GROWTH_MAX_COUNT + 1 }, (_, countIdx) => {
+        const cells = seriesList.map((s) => {
+            const pt = s.points[countIdx];
+            const baseText = countIdx === 0 ? '基準' : `${formatPctSign(pt.baselinePct)} (${pt.baselineMul.toFixed(2)}倍)`;
+            const stepText = countIdx === 0 ? '-' : formatPctSign(pt.stepPct);
+            return `
+                <td>
+                    <strong>${formatInt(pt.dmg)}</strong><br>
+                    <span class="table-sub-note">0比:${escapeHtml(baseText)} / 前回:${escapeHtml(stepText)}</span>
+                </td>
+            `;
+        }).join('');
+
+        return `<tr><td>${escapeHtml(targetLabel)} ${countIdx}個</td>${cells}</tr>`;
+    }).join('');
+
+    const headers = seriesList.map((s, idx) => {
+        const color = GROWTH_SERIES_COLORS[idx % GROWTH_SERIES_COLORS.length];
+        const kindTag = s.damageKind === 'nonCrit' ? '非会心' : '会心';
+        return `<th><span class="growth-swatch" style="background:${color};display:inline-block;margin-right:4px;vertical-align:middle;"></span>${escapeHtml(s.name)} <span class="table-ratio-note">[${kindTag}]</span></th>`;
+    }).join('');
+
+    tableArea.innerHTML = `
+        <table class="compare-table">
+            <thead>
+                <tr>
+                    <th>個数</th>
+                    ${headers}
+                </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+        </table>
+    `;
+}
+
+function renderGrowthPerCharKindBar(sources, dynamicMode) {
+    const barEl = document.getElementById('growthPerCharKindBar');
+    if (!barEl) return;
+
+    barEl.innerHTML = sources.map((src, idx) => {
+        const color = GROWTH_SERIES_COLORS[idx % GROWTH_SERIES_COLORS.length];
+        const activeKind = getEffectiveDamageKind(src.key, src.inputs, dynamicMode);
+        return `
+            <div class="growth-kind-chip">
+                <span class="growth-swatch" style="background:${color};"></span>
+                <span>${escapeHtml(src.name)}</span>
+                <select class="growth-kind-select" data-growth-kind-key="${escapeHtml(src.key)}" aria-label="${escapeHtml(src.name)}のダメージ種別">
+                    <option value="crit" ${activeKind === 'crit' ? 'selected' : ''}>会心</option>
+                    <option value="nonCrit" ${activeKind === 'nonCrit' ? 'selected' : ''}>非会心</option>
+                </select>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderGrowthAnalysis() {
+    const legendEl = document.getElementById('growthLegend');
+    if (!legendEl) return;
+
+    const targetField = document.getElementById('growthTargetSelect').value || 'might';
+    const dynamicMode = document.getElementById('battleDynamicMode').value || 'current';
+    const baseOverrides = getAttackDynamicOverrides(dynamicMode);
+
+    const records = readStorage(STORAGE_KEYS.records);
+    const chosenRecords = selectedCompareIds.size > 0
+        ? records.filter((r) => selectedCompareIds.has(r.id))
+        : records;
+
+    const sources = chosenRecords.length > 0
+        ? chosenRecords.map((r) => ({ key: r.id, name: r.name, inputs: r.inputs }))
+        : [{ key: '__current__', name: '現在の攻撃入力値', inputs: getCurrentFormValues() }];
+
+    renderGrowthPerCharKindBar(sources, dynamicMode);
+
+    const seriesList = sources.map((src) => {
+        const kind = getEffectiveDamageKind(src.key, src.inputs, dynamicMode);
+        return {
+            key: src.key,
+            name: src.name,
+            damageKind: kind,
+            points: buildGrowthSeriesForSource(src.name, src.inputs, baseOverrides, targetField, kind, dynamicMode)
+        };
+    });
+
+    legendEl.innerHTML = seriesList.map((s, idx) => {
+        const color = GROWTH_SERIES_COLORS[idx % GROWTH_SERIES_COLORS.length];
+        const maxPt = s.points[s.points.length - 1];
+        const kindLabel = s.damageKind === 'nonCrit' ? '非会心' : '会心';
+        const growthBadge = formatPctSign(maxPt.baselinePct);
+
+        return `
+            <span class="growth-legend-item">
+                <span class="growth-swatch" style="background:${color};"></span>
+                <span>${escapeHtml(s.name)} (${kindLabel})</span>
+                <span class="text-accent">${formatInt(maxPt.dmg)} (${escapeHtml(growthBadge)})</span>
+            </span>
+        `;
+    }).join('');
+
+    const targetLabel = STEPPER_LABELS[targetField] || targetField;
+
+    drawGrowthChart(seriesList, targetLabel);
+    renderGrowthTable(seriesList, targetLabel);
+}
+
 function bindEvents() {
     document.querySelectorAll('.nav-tab[data-page]').forEach((tab) => {
         tab.addEventListener('click', () => switchPage(tab.getAttribute('data-page')));
@@ -1361,6 +1690,15 @@ function bindEvents() {
     document.getElementById('battleDynamicMode').addEventListener('change', onBattleModeChange);
     document.getElementById('syncBattleCustomBtn').addEventListener('click', syncBattleCustomFromCurrent);
     document.getElementById('clearBattleCustomBtn').addEventListener('click', clearBattleCustomValues);
+
+    document.getElementById('growthTargetSelect').addEventListener('change', renderGrowthAnalysis);
+    document.getElementById('resetGrowthKindsBtn').addEventListener('click', resetCharacterGrowthKinds);
+
+    window.addEventListener('resize', () => {
+        if (document.getElementById('battlePage').classList.contains('active')) {
+            renderGrowthAnalysis();
+        }
+    });
 
     let lastTouchEnd = 0;
     document.addEventListener('touchend', (e) => {
@@ -1410,7 +1748,12 @@ function bindEvents() {
             setBattleValue(el.getAttribute('data-bstep-input'), el.value);
             return;
         }
-        if (el.id === 'battleDefenderSelect' || el.id === 'battleDynamicMode') return;
+        if (
+            el.id === 'battleDefenderSelect' ||
+            el.id === 'battleDynamicMode' ||
+            el.id === 'growthTargetSelect' ||
+            el.matches('select.growth-kind-select[data-growth-kind-key]')
+        ) return;
         calculate();
     });
 
@@ -1418,6 +1761,10 @@ function bindEvents() {
         const el = e.target;
         if (el.matches('input.compare-target-check[data-compare-id]')) {
             toggleCompareId(el.getAttribute('data-compare-id'), el.checked);
+            return;
+        }
+        if (el.matches('select.growth-kind-select[data-growth-kind-key]')) {
+            setCharacterGrowthKind(el.getAttribute('data-growth-kind-key'), el.value);
             return;
         }
         if (el.matches('input[data-step-input]')) {
@@ -1429,7 +1776,11 @@ function bindEvents() {
             setBattleValue(el.getAttribute('data-bstep-input'), el.value);
             return;
         }
-        if (el.id === 'battleDefenderSelect' || el.id === 'battleDynamicMode') return;
+        if (
+            el.id === 'battleDefenderSelect' ||
+            el.id === 'battleDynamicMode' ||
+            el.id === 'growthTargetSelect'
+        ) return;
         calculate();
     });
 }

@@ -533,6 +533,37 @@
             <div id="compareCheckboxes" class="compare-selector-grid"></div>
             <div id="compareTableArea" class="table-wrap"></div>
         </div>
+
+        <div class="card">
+            <h2>バフ・スタック追加ごとのダメージ＆伸び率グラフ</h2>
+            <div class="compact-row">
+                <select id="growthTargetSelect" aria-label="増やすバフ・スタック">
+                    <option value="might">マイト (0〜5)</option>
+                    <option value="sorcery">ソーサリー (0〜5)</option>
+                    <option value="glory">グローリー (0〜5)</option>
+                    <option value="sidekick">サイドキック (0〜5)</option>
+                    <option value="channel">チャンネル (0〜5)</option>
+                    <option value="regen">再生 (0〜5)</option>
+                    <option value="barrier">バリア (0〜5)</option>
+                    <option value="agility">アジリティ (0〜5)</option>
+                    <option value="spellShield">スペルシールド (0〜5)</option>
+                    <option value="charge">チャージ (0〜5)</option>
+                    <option value="growth">成長 (0〜5)</option>
+                </select>
+                <button type="button" class="btn" id="resetGrowthKindsBtn">会心/非会心を自動判定に戻す</button>
+            </div>
+
+            <div class="mini-label spaced-top-sm">キャラごとのダメージ種別（会心 / 非会心）</div>
+            <div id="growthPerCharKindBar" class="growth-kind-bar"></div>
+
+            <div id="growthLegend" class="growth-legend"></div>
+
+            <div class="growth-canvas-wrap">
+                <canvas id="growthChartCanvas" width="600" height="260"></canvas>
+            </div>
+
+            <div id="growthTableArea" class="table-wrap"></div>
+        </div>
     </section>
 </div>
 
