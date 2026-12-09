@@ -527,7 +527,7 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const hp = Math.max(1, num('defHp', 5000));
     const shield = Math.min(hp, Math.max(0, num('defShield', 0)));
     const baseRedRate = Math.min(99, Math.max(0, num('defBaseRedRate', 0)));
-    const critBonusRate = Math.max(0, num('defCritDmgRate', 150));
+    const baseCritBonusRate = Math.max(0, num('defCritDmgRate', 150));
     const mana = Math.max(0, num('defMana', 0));
     const coins = Math.max(0, int('defCoins', 0));
 
@@ -545,6 +545,8 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     const growth = Math.max(0, int('defGrowth', 0));
     const catalystMul = bool('defBuffCatalyst') ? 1.2 : 1.0;
     const growthPerStack = bool('defHourglass') ? 0.0399 : 0.03;
+    const gloryCritBonusRate = glory > 0 ? (20 + 10 * (glory - 1)) * catalystMul : 0;
+    const finalCritDmgRate = baseCritBonusRate + gloryCritBonusRate;
 
     const barrierWeight = getBuffWeight(barrier);
     const channelWeight = getBuffWeight(channel);
@@ -598,7 +600,7 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
     }
 
     const critDefenseRatio = bool('defCritDefense')
-        ? (critBonusRate / 100) * 0.10 * Math.max(0, int('defCritDefenseCount', 1))
+        ? (finalCritDmgRate / 100) * 0.10 * Math.max(0, int('defCritDefenseCount', 1))
         : 0;
 
     const passiveNonCritRedMul = Math.max(0.01, 1 - passiveRedRatio);
@@ -619,7 +621,7 @@ function computeDefenderFromValues(valuesMap, dynamicOverrides, opponentMulti) {
         barrier,
         effectiveHp: hp + shield,
         baseRedRate,
-        critBonusRate,
+        critBonusRate: finalCritDmgRate,
         inputRedMul,
         buffRedMul,
         growthRedMul,
